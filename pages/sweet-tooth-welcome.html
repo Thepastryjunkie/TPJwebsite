@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+
+    <title>Welcome to the Sweet Tooth Society | The Pastry Junkie</title>
+
+    <link rel="stylesheet" href="../style.css?v=header-cart-2">
+
+    <style>
+        body.society-welcome {
+            margin: 0;
+            min-height: 100vh;
+            min-height: 100svh;
+            background: #fce5ed;
+            color: #54271d;
+        }
+
+        .society-welcome,
+        .society-welcome * {
+            box-sizing: border-box;
+        }
+
+        .society-header {
+            display: flex;
+            justify-content: center;
+            padding: 25px 20px;
+            background: #fff8f2;
+            border-bottom: 1px solid #edc6ce;
+        }
+
+        .society-header img {
+            display: block;
+            width: min(280px, 70vw);
+            height: auto;
+        }
+
+        .society-main {
+            width: min(1100px, 100%);
+            margin: 0 auto;
+            padding: 60px 24px 70px;
+        }
+
+        .society-card {
+            display: grid;
+            grid-template-columns: 0.85fr 1.15fr;
+            align-items: center;
+            gap: 38px;
+
+            padding: clamp(26px, 5vw, 60px);
+            border: 2px solid #54271d;
+            border-radius: 30px;
+
+            background: #fff8f2;
+            box-shadow: 10px 10px 0 #f6bfd5;
+        }
+
+        .society-mascot {
+            display: block;
+            width: 100%;
+            max-width: 360px;
+            height: auto;
+            margin: 0 auto;
+        }
+
+        .society-eyebrow {
+            margin: 0 0 15px;
+            color: #b51558;
+            font-size: 12px;
+            font-weight: 800;
+            letter-spacing: 0.14em;
+            text-transform: uppercase;
+        }
+
+        .society-copy h1 {
+            margin: 0 0 22px;
+            color: #54271d;
+            font-family: "Lilita One", sans-serif;
+            font-size: clamp(42px, 6vw, 68px);
+            font-weight: 400;
+            line-height: 1.02;
+        }
+
+        .society-copy h1 span {
+            color: #b51558;
+        }
+
+        .society-message {
+            margin: 0;
+            font-size: 17px;
+            line-height: 1.8;
+        }
+
+        .society-signature {
+            margin: 24px 0;
+            font-size: 16px;
+            line-height: 1.5;
+        }
+
+        .society-signature strong {
+            display: block;
+            color: #b51558;
+            font-family: "Caveat", cursive;
+            font-size: 38px;
+            font-weight: 600;
+        }
+
+        .society-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 18px;
+        }
+
+        .society-shop-link {
+            display: inline-flex;
+            justify-content: center;
+            align-items: center;
+
+            min-height: 54px;
+            padding: 14px 25px;
+            border: 2px solid #b51558;
+            border-radius: 999px;
+
+            background: #b51558;
+            color: #fff8f2;
+            font-size: 14px;
+            font-weight: 800;
+            text-align: center;
+            text-decoration: none;
+        }
+
+        .society-shop-link:hover {
+            background: #931047;
+        }
+
+        .society-home-link {
+            color: #54271d;
+            font-size: 14px;
+            text-underline-offset: 4px;
+        }
+
+        .society-welcome a:focus-visible {
+            outline: 3px solid #b51558;
+            outline-offset: 5px;
+        }
+
+        .society-note {
+            max-width: 680px;
+            margin: 30px auto 0;
+            color: #704b40;
+            font-size: 12px;
+            line-height: 1.8;
+            text-align: center;
+        }
+
+        @media (max-width: 700px) {
+            .society-main {
+                padding: 30px 18px 48px;
+            }
+
+            .society-card {
+                grid-template-columns: 1fr;
+                gap: 22px;
+                border-radius: 24px;
+                box-shadow: 6px 6px 0 #f6bfd5;
+            }
+
+            .society-mascot {
+                max-width: 230px;
+            }
+
+            .society-copy {
+                text-align: center;
+            }
+
+            .society-actions {
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+
+<body class="society-welcome">
+
+
+    <main class="society-main">
+        <section class="society-card" aria-labelledby="societyTitle">
+            <img
+                class="society-mascot"
+                src="../images/brand/TPJMascotSweetToothWelcome.png"
+                alt="The Pastry Junkie mascot holding a cupcake and cake"
+            >
+
+            <div class="society-copy">
+                <p class="society-eyebrow">
+                    The Sweet Tooth Society
+                </p>
+
+                <h1 id="societyTitle">
+                    You’re in!<br>
+                    <span>Welcome to the sweet side.</span>
+                </h1>
+
+                <p class="society-message">
+                    Your email is confirmed, and you’re officially
+                    part of the Sweet Tooth Society. Look out for
+                    dessert drops, seasonal flavors and what’s
+                    coming next at The Pastry Junkie.
+                    I’m glad you’re here.
+                </p>
+
+                <p class="society-signature">
+                    With love,
+                    <strong>Erykah</strong>
+                </p>
+
+                <div class="society-actions">
+                    <a class="society-shop-link" href="shop.html">
+                        Explore the Desserts
+                    </a>
+
+                    <a class="society-home-link" href="../index.html">
+                        Back to Home
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <p class="society-note">
+            You can unsubscribe anytime using the link at the bottom
+            of a Sweet Tooth Society email.
+        </p>
+    </main>
+</body>
+</html>
