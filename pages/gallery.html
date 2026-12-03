@@ -7,6 +7,110 @@
     <title>Gallery | The Pastry Junkie</title>
     <link rel="stylesheet" href="../style.css?v=gallery-1">
 
+/* Real gallery photographs */
+.gallery-main .gallery-photo img,
+.gallery-main .gallery-feature .gallery-photo img {
+    padding: 0;
+    transform: none;
+    object-fit: contain;
+}
+
+.gallery-main .gallery-feature .gallery-photo {
+    aspect-ratio: 4 / 5;
+    background: #f8e3e8;
+}
+
+.gallery-main .gallery-feature .gallery-photo img {
+    object-fit: cover;
+    object-position: center;
+}
+
+.gallery-cake-grid {
+    display: flex;
+    gap: 20px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 0;
+    overscroll-behavior-x: contain;
+    padding-bottom: 12px;
+}
+
+.gallery-cake-grid > figure {
+    flex: 0 0 calc((100% - 20px) / 2);
+    scroll-snap-align: start;
+}
+
+.gallery-cake-grid .gallery-photo {
+    aspect-ratio: 4 / 5;
+    background: #f8e3e8;
+}
+
+.tpj-gallery-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 18px;
+}
+
+.tpj-gallery-controls button {
+    display: inline-grid;
+    place-items: center;
+    min-width: 48px;
+    min-height: 48px;
+    padding: 10px 16px;
+    border: 1px solid #84294e;
+    border-radius: 12px;
+    background: #fff8f2;
+    color: #53271e;
+    font: inherit;
+    cursor: pointer;
+}
+
+.tpj-gallery-controls button:hover {
+    background: #f8dce5;
+}
+
+.tpj-gallery-controls button:focus-visible {
+    outline: 3px solid #84294e;
+    outline-offset: 3px;
+}
+
+.tpj-gallery-controls button:disabled {
+    opacity: .4;
+    cursor: default;
+}
+
+.tpj-gallery-controls p {
+    margin: 0;
+    color: #744f44;
+    font-size: 14px;
+}
+
+.gallery-viewer {
+    margin: auto;
+}
+
+.gallery-viewer-photo {
+    touch-action: pan-y pinch-zoom;
+}
+
+.gallery-viewer-photo img {
+    display: block;
+    max-width: 100%;
+}
+
+.gallery-viewer .tpj-gallery-controls {
+    margin: 0;
+    padding: 12px 14px 16px;
+}
+
+@media (max-width: 620px) {
+    .gallery-cake-grid > figure {
+        flex-basis: 100%;
+    }
+}
     <style>
         .gallery-page .site-header {
             position: relative;
@@ -435,34 +539,336 @@
     </footer>
 
     <script src="../js/main.js?v=header-cart-2"></script>
-    <script>
-        (() => {
-            const viewer = document.getElementById('gallery-viewer');
-            if (typeof viewer.showModal !== 'function') return;
+<script>
+(() => {
+    const productPhoto = filename =>
+        new URL(
+            "../images/products/" + encodeURIComponent(filename),
+            document.baseURI
+        ).href;
 
-            const fullPhoto = viewer.querySelector('img');
-            const title = document.getElementById('gallery-viewer-title');
-            let trigger;
+    function updatePhoto(figure, filename, alt, caption, kicker) {
+        if (!figure) return;
 
-            document.querySelectorAll('[data-gallery-photo]').forEach((link) => {
-                link.addEventListener('click', (event) => {
-                    if (event.defaultPrevented || event.button !== 0 ||
-                        event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const link = figure.querySelector("[data-gallery-photo]");
+        const image = figure.querySelector("img");
+        const label = figure.querySelector("figcaption strong");
+        const eyebrow = figure.querySelector("figcaption span");
 
-                    trigger = link;
-                    fullPhoto.alt = link.querySelector('img').alt;
-                    fullPhoto.src = link.href;
-                    title.textContent = link.closest('figure').querySelector('figcaption strong').textContent;
-                    viewer.showModal();
-                    event.preventDefault();
-                });
-            });
+        link.href = productPhoto(filename);
+        image.src = productPhoto(filename);
+        image.alt = alt;
+        label.textContent = caption;
 
-            viewer.addEventListener('close', () => {
-                fullPhoto.removeAttribute('src');
-                trigger?.focus({ preventScroll: true });
-            });
-        })();
-    </script>
+        if (eyebrow && kicker) eyebrow.textContent = kicker;
+    }
+
+    /* Gallery introduction */
+    document.querySelector(
+        ".gallery-hero .gallery-description"
+    ).textContent =
+        "A little personality, a lot of buttercream. Explore my custom " +
+        "cakes, hand-piped details and loaded desserts, made for the " +
+        "moments worth celebrating.";
+
+    updatePhoto(
+        document.querySelector(".gallery-feature"),
+        "erykah with desserts.jpg",
+        "Erykah Williams, the baker behind The Pastry Junkie, with her desserts",
+        "Erykah Williams · The Pastry Junkie",
+        "The face behind the flavors"
+    );
+
+    /* Loaded Lineup: keep cupcake, replace jars and apples */
+    const dessertFigures = document.querySelectorAll(
+        ".gallery-dessert-grid > figure"
+    );
+
+    updatePhoto(
+        dessertFigures[1],
+        "Six handmade dessert jars in a clear carrier-10.png",
+        "Six handmade dessert jars with assorted toppings in a clear carrier",
+        "Loaded Dessert Jars"
+    );
+
+    updatePhoto(
+        dessertFigures[2],
+        "Four loaded dessert apples-1.png",
+        "Four loaded dessert apples with assorted cheesecake and cookie toppings",
+        "Loaded Cheesecake Apples"
+    );
+
+    document.querySelector(
+        ".gallery-desserts .gallery-note"
+    ).textContent =
+        "Jars and apples pictured are examples of my work. " +
+        "The cupcake image is illustrative. " +
+        "Flavors and finishing details vary by order.";
+
+    /* All requested Custom Cakes photographs */
+    const cakes = [
+        {
+            file: "Three-tier Cookie Monster cake-21.png",
+            title: "Cookie Monster Celebration Cake",
+            alt: "Three-tier Cookie Monster cake with cookies and milk details"
+        },
+        {
+            file: "Silver glitter Sweet 16 cake-22.png",
+            title: "Silver Sweet 16 Star Cake",
+            alt: "Silver glitter star cake with white piping and black bows"
+        },
+        {
+            file: "Red and White Makala M Cake-27.png",
+            title: "Personalized Letter Cake",
+            alt: "White letter M cake with red piping and the name Makala"
+        },
+        {
+            file: "Vintage pink and black cake-24.png",
+            title: "Pink & Black Vintage Cake",
+            alt: "Pink and black buttercream cake with vintage piping and pearls"
+        },
+        {
+            file: "Gold piped photo-wrap cake-16.png",
+            title: "Gold Photo Celebration Cake",
+            alt: "Personalized photo-wrap cake with gold piping and a crown"
+        },
+        {
+            file: "Burgundy and Ivory Buttercream Bouquet-15.png",
+            title: "Burgundy & Ivory Buttercream Bouquet",
+            alt: "Hand-piped burgundy and ivory buttercream flowers wrapped as a bouquet"
+        },
+        {
+            file: "All-black vintage piped cake-17.png",
+            title: "All-Black Vintage Cake",
+            alt: "Black buttercream cake with ornate vintage piping"
+        },
+        {
+            file: "Colby’s black and gold 50th cake-20.png",
+            title: "Black & Gold 50th Birthday Cake",
+            alt: "Colby's fiftieth birthday cake with gold macarons and black and gold details"
+        },
+        {
+            file: "White cross cake with gold details-19.png",
+            title: "White & Gold Cross Cake",
+            alt: "White buttercream cake with a gold cross, pearls and piped accents"
+        }
+    ];
+
+    const grid = document.querySelector(".gallery-cake-grid");
+
+    document.querySelector(
+        "#gallery-cakes .gallery-description"
+    ).textContent =
+        "From playful themes to elegant details, every design has " +
+        "its own personality. Browse the cakes and buttercream " +
+        "creations below, then tap a photo for a closer look.";
+
+    grid.replaceChildren();
+    grid.setAttribute("role", "region");
+    grid.setAttribute("aria-label", "Custom cake photographs");
+    grid.tabIndex = 0;
+
+    cakes.forEach(cake => {
+        const figure = document.createElement("figure");
+        const link = document.createElement("a");
+        const image = document.createElement("img");
+        const expand = document.createElement("span");
+        const caption = document.createElement("figcaption");
+        const title = document.createElement("strong");
+
+        link.className = "gallery-photo";
+        link.href = productPhoto(cake.file);
+        link.setAttribute("data-gallery-photo", "");
+        link.dataset.galleryGroup = "cakes";
+
+        image.src = productPhoto(cake.file);
+        image.alt = cake.alt;
+        image.loading = "lazy";
+        image.decoding = "async";
+        image.draggable = false;
+
+        expand.className = "gallery-expand";
+        expand.textContent = "↗";
+        expand.setAttribute("aria-hidden", "true");
+
+        title.textContent = cake.title;
+        caption.append(title);
+        link.append(image, expand);
+        figure.append(link, caption);
+        grid.append(figure);
+    });
+
+    /* Previous/next controls below the cake strip */
+    const stripControls = document.createElement("div");
+    stripControls.className = "tpj-gallery-controls";
+    stripControls.innerHTML = `
+        <button type="button" aria-label="Previous cake">←</button>
+        <p>Browse all ${cakes.length} designs · Swipe or use the arrows</p>
+        <button type="button" aria-label="Next cake">→</button>
+    `;
+    grid.after(stripControls);
+
+    const [stripPrevious, stripNext] =
+        stripControls.querySelectorAll("button");
+
+    function moveStrip(direction) {
+        const card = grid.querySelector("figure");
+        const gap = parseFloat(getComputedStyle(grid).gap) || 20;
+
+        grid.scrollBy({
+            left: direction * (card.getBoundingClientRect().width + gap),
+            behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+                ? "auto"
+                : "smooth"
+        });
+    }
+
+    function updateStripButtons() {
+        stripPrevious.disabled = grid.scrollLeft <= 2;
+        stripNext.disabled =
+            grid.scrollLeft + grid.clientWidth >= grid.scrollWidth - 2;
+    }
+
+    stripPrevious.addEventListener("click", () => moveStrip(-1));
+    stripNext.addEventListener("click", () => moveStrip(1));
+    grid.addEventListener("scroll", updateStripButtons, { passive: true });
+    window.addEventListener("resize", updateStripButtons);
+    requestAnimationFrame(updateStripButtons);
+
+    /* Enlarged photo viewer */
+    const viewer = document.getElementById("gallery-viewer");
+    if (!viewer || typeof viewer.showModal !== "function") return;
+
+    const fullPhoto = viewer.querySelector(".gallery-viewer-photo img");
+    const viewerTitle = document.getElementById("gallery-viewer-title");
+    const photoArea = viewer.querySelector(".gallery-viewer-photo");
+
+    const viewerControls = document.createElement("div");
+    viewerControls.className = "tpj-gallery-controls";
+    viewerControls.innerHTML = `
+        <button type="button" aria-label="Previous photo">←</button>
+        <p aria-live="polite" aria-atomic="true"></p>
+        <button type="button" aria-label="Next photo">→</button>
+    `;
+    viewer.append(viewerControls);
+
+    const [previousPhoto, nextPhoto] =
+        viewerControls.querySelectorAll("button");
+    const counter = viewerControls.querySelector("p");
+
+    let activePhotos = [];
+    let activeIndex = 0;
+    let trigger = null;
+
+    function renderPhoto() {
+        const link = activePhotos[activeIndex];
+        const image = link.querySelector("img");
+
+        fullPhoto.src = link.href;
+        fullPhoto.alt = image.alt;
+        viewerTitle.textContent =
+            link.closest("figure")
+                .querySelector("figcaption strong").textContent;
+
+        counter.textContent =
+            `${activeIndex + 1} of ${activePhotos.length}`;
+
+        previousPhoto.disabled = activePhotos.length < 2;
+        nextPhoto.disabled = activePhotos.length < 2;
+    }
+
+    function movePhoto(direction) {
+        if (!activePhotos.length) return;
+
+        activeIndex =
+            (activeIndex + direction + activePhotos.length) %
+            activePhotos.length;
+
+        renderPhoto();
+    }
+
+    document.querySelectorAll("[data-gallery-photo]").forEach(link => {
+        link.addEventListener("click", event => {
+            if (
+                event.defaultPrevented ||
+                event.button !== 0 ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey
+            ) return;
+
+            event.preventDefault();
+            trigger = link;
+
+            if (link.dataset.galleryGroup === "cakes") {
+                activePhotos = Array.from(
+                    grid.querySelectorAll("[data-gallery-photo]")
+                );
+            } else if (link.closest(".gallery-dessert-grid")) {
+                activePhotos = Array.from(
+                    document.querySelectorAll(
+                        ".gallery-dessert-grid [data-gallery-photo]"
+                    )
+                );
+            } else {
+                activePhotos = [link];
+            }
+
+            activeIndex = activePhotos.indexOf(link);
+            renderPhoto();
+            viewer.showModal();
+        });
+    });
+
+    previousPhoto.addEventListener("click", () => movePhoto(-1));
+    nextPhoto.addEventListener("click", () => movePhoto(1));
+
+    viewer.addEventListener("keydown", event => {
+        if (event.key === "ArrowLeft") {
+            event.preventDefault();
+            movePhoto(-1);
+        }
+
+        if (event.key === "ArrowRight") {
+            event.preventDefault();
+            movePhoto(1);
+        }
+    });
+
+    let touchStart = null;
+
+    photoArea.addEventListener("touchstart", event => {
+        touchStart = event.touches.length === 1
+            ? {
+                x: event.touches[0].clientX,
+                y: event.touches[0].clientY
+            }
+            : null;
+    }, { passive: true });
+
+    photoArea.addEventListener("touchend", event => {
+        if (!touchStart || event.changedTouches.length !== 1) return;
+
+        const dx = event.changedTouches[0].clientX - touchStart.x;
+        const dy = event.changedTouches[0].clientY - touchStart.y;
+        touchStart = null;
+
+        if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+            movePhoto(dx < 0 ? 1 : -1);
+        }
+    }, { passive: true });
+
+    photoArea.addEventListener("touchcancel", () => {
+        touchStart = null;
+    }, { passive: true });
+
+    viewer.addEventListener("close", () => {
+        fullPhoto.removeAttribute("src");
+        fullPhoto.alt = "";
+        trigger?.focus({ preventScroll: true });
+    });
+})();
+</script>
 </body>
 </html>
