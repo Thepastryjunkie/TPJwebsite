@@ -654,47 +654,125 @@ decoding="async"
                 </div>
 
 
-                <form
-                    class="newsletter-form"
-                    id="newsletterForm"
-                    action="#"
-                    method="post"
+<div class="tpj-newsletter-signup">
+    <div
+        id="mlb2-49409267"
+        class="ml-form-embedContainer ml-subscribe-form ml-subscribe-form-49409267"
+    >
+        <div class="ml-form-align-center">
+            <div class="ml-form-embedWrapper embedForm">
+
+                <div class="ml-form-embedBody ml-form-embedBodyDefault row-form">
+                    <form
+                        class="ml-block-form"
+                        action="https://assets.mailerlite.com/jsonp/2842998/forms/205808613582702029/subscribe"
+                        method="post"
+                        target="_blank"
+                    >
+                        <div class="ml-form-formContent">
+                            <div class="ml-form-fieldRow ml-last-item">
+                                <div class="ml-field-group ml-field-email ml-validate-email ml-validate-required">
+                                    <label
+                                        for="tpjSocietyEmail"
+                                        class="visually-hidden"
+                                    >
+                                        Email address
+                                    </label>
+
+                                    <input
+                                        id="tpjSocietyEmail"
+                                        type="email"
+                                        class="form-control"
+                                        name="fields[email]"
+                                        placeholder="Enter your email address"
+                                        autocomplete="email"
+                                        aria-required="true"
+                                        required
+                                    >
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="ml-form-recaptcha ml-validate-required">
+                            <div
+                                class="g-recaptcha"
+                                data-sitekey="6Lf1KHQUAAAAAFNKEX1hdSWCS3mRMv4FlFaNslaD"
+                            ></div>
+                        </div>
+
+                        <input type="hidden" name="ml-submit" value="1">
+
+                        <div class="ml-form-embedSubmit">
+                            <button type="submit" class="primary">
+                                Join the Sweet Tooth Society
+                            </button>
+
+                            <button
+                                type="button"
+                                class="loading"
+                                disabled
+                                style="display: none;"
+                            >
+                                Sending…
+                            </button>
+                        </div>
+
+                        <input type="hidden" name="anticsrf" value="true">
+
+                        <p class="tpj-signup-note">
+                            Dessert drops, seasonal flavors and upcoming events.
+                            Unsubscribe anytime.
+                            <a href="pages/privacy.html">Privacy notice</a>.
+                        </p>
+                    </form>
+                </div>
+
+                <div
+                    class="ml-form-successBody row-success"
+                    style="display: none;"
+                    role="status"
+                    aria-live="polite"
                 >
+                    <div class="ml-form-successContent">
+                        <h3>Check your inbox!</h3>
 
-                    <label
-                        for="newsletterEmail"
-                        class="visually-hidden"
-                    >
-                        Email address
-                    </label>
+                        <p>
+                            Look for an email asking you to confirm your
+                            subscription to the Sweet Tooth Society.
+                            Click the confirmation link to finish joining.
+                        </p>
 
+                        <p>
+                            Don’t see it? Check your spam or promotions folder.
+                        </p>
+                    </div>
+                </div>
 
-                    <input
-                        type="email"
-                        id="newsletterEmail"
-                        name="email"
-                        placeholder="Enter your email address"
-                        required
-                    >
+            </div>
+        </div>
+    </div>
+</div>
 
+<script>
+    function ml_webform_success_49409267() {
+        const container = document.getElementById("mlb2-49409267");
 
-                    <button type="submit">
-                        Join the Sweet Tooth Society
-                    </button>
+        if (!container) return;
 
+        container.querySelector(".row-form").style.display = "none";
+        container.querySelector(".row-success").style.display = "block";
+    }
+</script>
 
-                    <small>
-                        Cravings delivered. Spam never.
-                    </small>
+<script
+    src="https://www.google.com/recaptcha/api.js"
+    async
+    defer
+></script>
 
-
-                    <p
-                        class="newsletter-message"
-                        id="newsletterMessage"
-                        aria-live="polite"
-                    ></p>
-
-                </form>
+<script
+    src="https://groot.mailerlite.com/js/w/webforms.min.js?v83147fa8ce2d95cb73ece7f28b469519"
+></script>
 
             </div>
 
@@ -833,7 +911,7 @@ decoding="async"
     </footer>
 
 
-    <script src="js/main.js?v=footer-contact-1"></script>
+    <script src="js/main.js?v=header-cart-2"></script>
 
 </body>
 

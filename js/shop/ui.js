@@ -1447,15 +1447,12 @@ ${category === 'half' ? '<figcaption>Example appearance.</figcaption>' : ''}
                                         'cakes', id, availability
                                     )
                             )
-                            : select(
-                                'flavor',
-                                'Cake flavor',
-                                options,
-                                x.flavor,
-                                id => !M.available(
-                                    'cakes', id, availability
-                                )
-                            )
+: `
+                                <div class="tpj-fixed-cake-flavor">
+                                    <span>Cake flavor</span>
+                                    <strong>${esc(M.cakeName(x.flavor))}</strong>
+                                </div>
+                            `
                         }
 
                         <p class="tpj-tray-hint">
@@ -4403,6 +4400,14 @@ window.addEventListener(
 );
 
 updateCount();
+// Links from other pages open the saved cart immediately.
+if (location.hash === "#cart") openCart();
+
+window.addEventListener("hashchange", () => {
+    if (location.hash === "#cart" && !dialog.open) {
+        openCart();
+    }
+});
 refreshAvailability();
 
 function renderOwnerMenu(){

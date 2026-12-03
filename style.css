@@ -2877,3 +2877,225 @@ and (pointer: coarse) {
         min-height: clamp(225px, 68vw, 285px);
     }
 }
+/* Fixed Signature Cake flavor */
+.tpj-fixed-cake-flavor {
+    display: grid;
+    gap: 6px;
+    margin-top: 18px;
+    color: #421c15;
+}
+
+.tpj-fixed-cake-flavor span {
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.tpj-fixed-cake-flavor strong {
+    font-size: 21px;
+    line-height: 1.35;
+}
+
+/* Shared saved-cart popup */
+#tpjSiteCart {
+    box-sizing: border-box;
+    width: min(620px, calc(100% - 28px));
+    max-height: calc(100dvh - 40px);
+    margin: auto;
+    padding: 28px;
+    overflow-y: auto;
+    border: 1px solid #e9b8c8;
+    border-radius: 18px;
+    background: #fff9f5;
+    color: #421c15;
+    font-family: inherit;
+    line-height: 1.6;
+    box-shadow: 0 18px 70px rgb(66 28 21 / 20%);
+}
+
+#tpjSiteCart::backdrop {
+    background: rgb(40 20 15 / 55%);
+}
+
+#tpjSiteCart h2 {
+    margin: 10px 0 24px;
+    color: #b51558;
+    font-size: clamp(25px, 5vw, 32px);
+    line-height: 1.2;
+}
+
+#tpjSiteCart h3 {
+    margin: 0 0 8px;
+    font-size: 19px;
+}
+
+#tpjSiteCart p {
+    margin: 10px 0;
+}
+
+#tpjSiteCart ul {
+    padding-left: 20px;
+}
+
+#tpjSiteCart button {
+    padding: 8px 13px;
+    border: 1px solid #e9b8c8;
+    border-radius: 8px;
+    background: #fce5ed;
+    color: #421c15;
+    font: inherit;
+    cursor: pointer;
+}
+
+#tpjSiteCart .tpj-cart-close {
+    display: block;
+    margin-left: auto;
+}
+
+#tpjSiteCart .tpj-cart-item {
+    padding: 20px 0;
+    border-bottom: 1px solid #e9c9ce;
+}
+
+#tpjSiteCart .tpj-cart-continue {
+    display: block;
+    margin-top: 24px;
+    padding: 13px 18px;
+    border-radius: 10px;
+    background: #b51558;
+    color: #fff9f5;
+    text-align: center;
+    text-decoration: none;
+    font-weight: 700;
+}
+
+#tpjSiteCart :focus-visible {
+    outline: 3px solid #b51558;
+    outline-offset: 3px;
+}/* Sweet Tooth Society — connected MailerLite form */
+.tpj-newsletter-signup {
+    min-width: 0;
+    width: 100%;
+}
+
+#mlb2-49409267,
+#mlb2-49409267 .ml-form-align-center,
+#mlb2-49409267 .ml-form-embedWrapper {
+    width: 100%;
+    max-width: 100%;
+    background: transparent;
+    color: var(--chocolate);
+    font-family: inherit;
+}
+
+#mlb2-49409267 .ml-block-form {
+    display: grid;
+    gap: 16px;
+    margin: 0;
+}
+
+#mlb2-49409267 input[type="email"] {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 59px;
+    padding: 15px 21px;
+
+    border: 2px solid var(--chocolate);
+    border-radius: 999px;
+
+    background: var(--white);
+    color: var(--chocolate);
+
+    font: inherit;
+}
+
+#mlb2-49409267 input[type="email"]:focus-visible {
+    outline: 3px solid var(--signature-pink);
+    outline-offset: 3px;
+}
+
+#mlb2-49409267 .ml-form-embedSubmit button {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 59px;
+    padding: 15px 24px;
+
+    border: 2px solid var(--signature-pink);
+    border-radius: 999px;
+
+    background: var(--signature-pink);
+    color: var(--white);
+
+    font: inherit;
+    font-size: 14px;
+    font-weight: 800;
+
+    cursor: pointer;
+    transition: background-color 180ms ease;
+}
+
+#mlb2-49409267 .ml-form-embedSubmit button:hover {
+    background: #e73891;
+}
+
+#mlb2-49409267 .ml-form-embedSubmit button:focus-visible {
+    outline: 3px solid var(--chocolate);
+    outline-offset: 3px;
+}
+
+#mlb2-49409267 .ml-form-embedSubmit button:disabled {
+    cursor: wait;
+    opacity: 0.75;
+}
+
+#mlb2-49409267 .tpj-signup-note {
+    margin: 0;
+    color: var(--buttercream-brown);
+    font-size: 12px;
+    line-height: 1.7;
+}
+
+#mlb2-49409267 .tpj-signup-note a {
+    color: var(--chocolate);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+#mlb2-49409267 .ml-form-successBody {
+    padding: 24px;
+    border: 2px solid var(--chocolate);
+    border-radius: 20px;
+    background: var(--cream);
+}
+
+#mlb2-49409267 .ml-form-successContent h3 {
+    margin: 0 0 12px;
+    color: var(--deep-berry);
+    font-family: inherit;
+    font-size: 26px;
+    line-height: 1.2;
+}
+
+#mlb2-49409267 .ml-form-successContent p {
+    margin: 12px 0 0;
+    line-height: 1.7;
+}
+
+#mlb2-49409267 .ml-error input {
+    border-color: #b42318;
+}
+
+#mlb2-49409267 .ml-form-recaptcha.ml-error iframe {
+    outline: 2px solid #b42318;
+}
+
+/* Keep the CAPTCHA inside narrow mobile layouts. */
+@media (max-width: 480px) {
+    #mlb2-49409267 .ml-form-recaptcha {
+        height: 62px;
+    }
+
+    #mlb2-49409267 .g-recaptcha {
+        transform: scale(0.78);
+        transform-origin: top left;
+    }
+}

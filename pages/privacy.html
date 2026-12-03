@@ -6,14 +6,72 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Order policies | The Pastry Junkie</title>
+<link rel="stylesheet" href="../style.css?v=header-cart-2">
+
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f5e8e5;color:#421c15;font:16px/1.65 system-ui,sans-serif}header{background:#421c15;color:#ffd0e6;padding:22px}header div,main{max-width:950px;margin:auto}main{padding:24px}article{background:#fff9f5;border:1px solid #e9c9ce;border-radius:14px;padding:24px}nav{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:20px}a{color:#b51558}header a{color:#ffd0e6}h1{font-size:29px}h2{font-size:21px}section{padding:12px 0;border-top:1px solid #e9c9ce}p{white-space:pre-wrap;overflow-wrap:anywhere}@media(max-width:600px){main{padding:12px}article{padding:17px}}
+    body {
+        margin: 0;
+        background: #fff9f5;
+        color: #421c15;
+    }
+
+    main {
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 40px 24px 64px;
+        line-height: 1.7;
+    }
+
+    main > nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 20px;
+        margin-bottom: 24px;
+    }
+
+    main a {
+        color: #b51558;
+    }
+
+    #policyContent {
+        padding: clamp(20px, 4vw, 36px);
+        border: 1px solid #e9c9ce;
+        border-radius: 18px;
+        background: #fffdfb;
+    }
+
+    #policyContent h1 {
+        margin-top: 0;
+        color: #b51558;
+        font-size: clamp(26px, 5vw, 36px);
+    }
+
+    #policyContent h2 {
+        font-size: 21px;
+    }
+
+    #policyContent section {
+        padding: 16px 0;
+        border-top: 1px solid #e9c9ce;
+    }
+
+    #policyContent p {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+
+    @media (max-width: 600px) {
+        main {
+            padding: 28px 16px 48px;
+        }
+    }
 </style>
 <script src="../js/order-terms.js?v=qa-20261104-1" defer></script>
 <script src="../js/policy-pages.js?v=qa-20261104-1" defer></script>
 </head>
+<script src="../js/main.js?v=header-cart-2"></script>
 <body>
-<header><div><strong>THE PASTRY JUNKIE</strong> · <a href="shop.html">Shop</a></div></header>
+<header class="site-header" data-tpj-shared-header></header>>
 <main>
 <nav aria-label="Policies"><a href="terms.html#shop">Shop terms</a><a href="terms.html#cake">Custom cake terms</a><a href="privacy.html">Privacy notice</a></nav>
 <article id="policyContent">Loading policy…</article>
