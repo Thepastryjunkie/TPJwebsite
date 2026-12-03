@@ -3106,3 +3106,181 @@ and (pointer: coarse) {
     transform: none;
     filter: none;
 }
+/* Homepage: edge-to-edge cake photographs */
+.home-page .cake-showcase {
+    height: clamp(460px, 48vw, 680px);
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+
+.home-page .cake-showcase figure {
+    display: block;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 18px;
+    overflow: hidden;
+    background: transparent;
+}
+
+.home-page .cake-showcase .cake-showcase-main {
+    grid-row: span 2;
+    background: transparent;
+}
+
+.home-page .cake-showcase .cake-showcase-photo,
+.home-page .cake-showcase-main .cake-showcase-photo {
+    height: 100%;
+    min-height: 0;
+}
+
+.home-page .cake-showcase .cake-showcase-photo img,
+.home-page .cake-showcase-main .cake-showcase-photo img,
+.home-page .cake-showcase-detail .cake-showcase-photo img {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    object-fit: cover;
+    object-position: center;
+    transform: none;
+    filter: none;
+}
+
+/* Gallery: photographs without placement backgrounds */
+.gallery-page .gallery-main figure {
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+
+.gallery-page .gallery-main .gallery-photo {
+    aspect-ratio: 4 / 5;
+    background: transparent;
+}
+
+.gallery-page .gallery-main .gallery-photo img,
+.gallery-page .gallery-main .gallery-feature .gallery-photo img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    object-fit: cover;
+    object-position: center;
+    transform: none;
+}
+
+/* Cake carousel with arrows on either side */
+.tpj-cake-carousel {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    align-items: center;
+    gap: 12px;
+}
+
+.gallery-page .gallery-main .gallery-cake-grid {
+    display: flex;
+    min-width: 0;
+    gap: 20px;
+    overflow-x: auto;
+    padding: 0;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+}
+
+.gallery-page .gallery-cake-grid::-webkit-scrollbar {
+    display: none;
+}
+
+.gallery-page .gallery-main .gallery-cake-grid > figure {
+    flex: 0 0 calc((100% - 20px) / 2);
+    min-width: 0;
+    scroll-snap-align: start;
+}
+
+.tpj-cake-arrow {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid #53271e;
+    border-radius: 50%;
+    background: #fff8f2;
+    color: #53271e;
+    font: inherit;
+    font-size: 24px;
+    cursor: pointer;
+}
+
+.tpj-cake-arrow:hover {
+    background: #53271e;
+    color: #fff8f2;
+}
+
+.tpj-cake-arrow:disabled {
+    opacity: .35;
+    cursor: default;
+}
+
+.tpj-cake-arrow:focus-visible {
+    outline: 3px solid #84294e;
+    outline-offset: 3px;
+}
+
+@media (max-width: 620px) {
+    .tpj-cake-carousel {
+        grid-template-columns: 34px minmax(0, 1fr) 34px;
+        gap: 6px;
+    }
+
+    .tpj-cake-arrow {
+        width: 34px;
+        height: 34px;
+        font-size: 21px;
+    }
+
+    .gallery-page .gallery-main .gallery-cake-grid > figure {
+        flex-basis: 100%;
+    }
+}
+
+@media (max-width: 500px) {
+    .home-page .cake-showcase {
+        height: auto;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-rows: 420px 220px;
+    }
+
+    .home-page .cake-showcase .cake-showcase-main {
+        grid-column: 1 / -1;
+        grid-row: auto;
+    }
+}
+/* Loaded desserts: matching landscape frames */
+.gallery-page .gallery-dessert-grid {
+    align-items: start;
+}
+
+.gallery-page .gallery-dessert-grid .gallery-photo {
+    display: block;
+    position: relative;
+    aspect-ratio: 4 / 3;
+    overflow: hidden;
+    background: transparent;
+}
+
+.gallery-page .gallery-dessert-grid .gallery-photo img {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    object-fit: cover;
+    object-position: center;
+    transform: none;
+}

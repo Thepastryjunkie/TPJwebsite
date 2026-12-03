@@ -7,110 +7,6 @@
     <title>Gallery | The Pastry Junkie</title>
     <link rel="stylesheet" href="../style.css?v=gallery-1">
 
-/* Real gallery photographs */
-.gallery-main .gallery-photo img,
-.gallery-main .gallery-feature .gallery-photo img {
-    padding: 0;
-    transform: none;
-    object-fit: contain;
-}
-
-.gallery-main .gallery-feature .gallery-photo {
-    aspect-ratio: 4 / 5;
-    background: #f8e3e8;
-}
-
-.gallery-main .gallery-feature .gallery-photo img {
-    object-fit: cover;
-    object-position: center;
-}
-
-.gallery-cake-grid {
-    display: flex;
-    gap: 20px;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: 0;
-    overscroll-behavior-x: contain;
-    padding-bottom: 12px;
-}
-
-.gallery-cake-grid > figure {
-    flex: 0 0 calc((100% - 20px) / 2);
-    scroll-snap-align: start;
-}
-
-.gallery-cake-grid .gallery-photo {
-    aspect-ratio: 4 / 5;
-    background: #f8e3e8;
-}
-
-.tpj-gallery-controls {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 14px;
-    margin-top: 18px;
-}
-
-.tpj-gallery-controls button {
-    display: inline-grid;
-    place-items: center;
-    min-width: 48px;
-    min-height: 48px;
-    padding: 10px 16px;
-    border: 1px solid #84294e;
-    border-radius: 12px;
-    background: #fff8f2;
-    color: #53271e;
-    font: inherit;
-    cursor: pointer;
-}
-
-.tpj-gallery-controls button:hover {
-    background: #f8dce5;
-}
-
-.tpj-gallery-controls button:focus-visible {
-    outline: 3px solid #84294e;
-    outline-offset: 3px;
-}
-
-.tpj-gallery-controls button:disabled {
-    opacity: .4;
-    cursor: default;
-}
-
-.tpj-gallery-controls p {
-    margin: 0;
-    color: #744f44;
-    font-size: 14px;
-}
-
-.gallery-viewer {
-    margin: auto;
-}
-
-.gallery-viewer-photo {
-    touch-action: pan-y pinch-zoom;
-}
-
-.gallery-viewer-photo img {
-    display: block;
-    max-width: 100%;
-}
-
-.gallery-viewer .tpj-gallery-controls {
-    margin: 0;
-    padding: 12px 14px 16px;
-}
-
-@media (max-width: 620px) {
-    .gallery-cake-grid > figure {
-        flex-basis: 100%;
-    }
-}
     <style>
         .gallery-page .site-header {
             position: relative;
@@ -350,6 +246,110 @@
             .gallery-cake-grid, .gallery-dessert-grid { grid-template-columns: 1fr; }
             .gallery-actions { align-items: stretch; flex-direction: column; }
         }
+        /* Real gallery photographs */
+.gallery-main .gallery-photo img,
+.gallery-main .gallery-feature .gallery-photo img {
+    padding: 0;
+    transform: none;
+    object-fit: contain;
+}
+
+.gallery-main .gallery-feature .gallery-photo {
+    aspect-ratio: 4 / 5;
+    background: #f8e3e8;
+}
+
+.gallery-main .gallery-feature .gallery-photo img {
+    object-fit: cover;
+    object-position: center;
+}
+
+.gallery-cake-grid {
+    display: flex;
+    gap: 20px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 0;
+    overscroll-behavior-x: contain;
+    padding-bottom: 12px;
+}
+
+.gallery-cake-grid > figure {
+    flex: 0 0 calc((100% - 20px) / 2);
+    scroll-snap-align: start;
+}
+
+.gallery-cake-grid .gallery-photo {
+    aspect-ratio: 4 / 5;
+    background: #f8e3e8;
+}
+
+.tpj-gallery-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 18px;
+}
+
+.tpj-gallery-controls button {
+    display: inline-grid;
+    place-items: center;
+    min-width: 48px;
+    min-height: 48px;
+    padding: 10px 16px;
+    border: 1px solid #84294e;
+    border-radius: 12px;
+    background: #fff8f2;
+    color: #53271e;
+    font: inherit;
+    cursor: pointer;
+}
+
+.tpj-gallery-controls button:hover {
+    background: #f8dce5;
+}
+
+.tpj-gallery-controls button:focus-visible {
+    outline: 3px solid #84294e;
+    outline-offset: 3px;
+}
+
+.tpj-gallery-controls button:disabled {
+    opacity: .4;
+    cursor: default;
+}
+
+.tpj-gallery-controls p {
+    margin: 0;
+    color: #744f44;
+    font-size: 14px;
+}
+
+.gallery-viewer {
+    margin: auto;
+}
+
+.gallery-viewer-photo {
+    touch-action: pan-y pinch-zoom;
+}
+
+.gallery-viewer-photo img {
+    display: block;
+    max-width: 100%;
+}
+
+.gallery-viewer .tpj-gallery-controls {
+    margin: 0;
+    padding: 12px 14px 16px;
+}
+
+@media (max-width: 620px) {
+    .gallery-cake-grid > figure {
+        flex-basis: 100%;
+    }
+}
     </style>
 </head>
 
@@ -538,7 +538,7 @@
         </div>
     </footer>
 
-    <script src="../js/main.js?v=header-cart-2"></script>
+    <script src="../js/main.js?v=footer-contact-1"></script>
 <script>
 (() => {
     const productPhoto = filename =>
@@ -583,35 +583,33 @@
     const dessertFigures = document.querySelectorAll(
         ".gallery-dessert-grid > figure"
     );
+    updatePhoto(
+    dessertFigures[0],
+    "gallery-cupcakes.png",
+    "Loaded Cupcakes"
+);
 
     updatePhoto(
         dessertFigures[1],
         "Six handmade dessert jars in a clear carrier-10.png",
-        "Six handmade dessert jars with assorted toppings in a clear carrier",
         "Loaded Dessert Jars"
     );
 
     updatePhoto(
         dessertFigures[2],
         "Four loaded dessert apples-1.png",
-        "Four loaded dessert apples with assorted cheesecake and cookie toppings",
         "Loaded Cheesecake Apples"
     );
 
-    document.querySelector(
-        ".gallery-desserts .gallery-note"
-    ).textContent =
-        "Jars and apples pictured are examples of my work. " +
-        "The cupcake image is illustrative. " +
-        "Flavors and finishing details vary by order.";
+document.querySelector(".gallery-desserts .gallery-note")?.remove();
 
     /* All requested Custom Cakes photographs */
     const cakes = [
-        {
-            file: "Three-tier Cookie Monster cake-21.png",
-            title: "Cookie Monster Celebration Cake",
-            alt: "Three-tier Cookie Monster cake with cookies and milk details"
-        },
+{
+    file: "TPJBlueCrownCake.png",
+    title: "Blue & Gold Crown Cake",
+    alt: "Blue birthday cake with a jeweled gold crown"
+},
         {
             file: "Silver glitter Sweet 16 cake-22.png",
             title: "Silver Sweet 16 Star Cake",
@@ -698,18 +696,29 @@
         grid.append(figure);
     });
 
-    /* Previous/next controls below the cake strip */
-    const stripControls = document.createElement("div");
-    stripControls.className = "tpj-gallery-controls";
-    stripControls.innerHTML = `
-        <button type="button" aria-label="Previous cake">←</button>
-        <p>Browse all ${cakes.length} designs · Swipe or use the arrows</p>
-        <button type="button" aria-label="Next cake">→</button>
-    `;
-    grid.after(stripControls);
+/* Remove visible captions from all gallery photographs */
+document.querySelectorAll(".gallery-main figcaption").forEach(caption => {
+    caption.remove();
+});
 
-    const [stripPrevious, stripNext] =
-        stripControls.querySelectorAll("button");
+/* Place navigation arrows beside the cake photographs */
+const carousel = document.createElement("div");
+carousel.className = "tpj-cake-carousel";
+
+const stripPrevious = document.createElement("button");
+stripPrevious.type = "button";
+stripPrevious.className = "tpj-cake-arrow";
+stripPrevious.setAttribute("aria-label", "Previous cake");
+stripPrevious.textContent = "←";
+
+const stripNext = document.createElement("button");
+stripNext.type = "button";
+stripNext.className = "tpj-cake-arrow";
+stripNext.setAttribute("aria-label", "Next cake");
+stripNext.textContent = "→";
+
+grid.before(carousel);
+carousel.append(stripPrevious, grid, stripNext);
 
     function moveStrip(direction) {
         const card = grid.querySelector("figure");
@@ -766,9 +775,7 @@
 
         fullPhoto.src = link.href;
         fullPhoto.alt = image.alt;
-        viewerTitle.textContent =
-            link.closest("figure")
-                .querySelector("figcaption strong").textContent;
+viewerTitle.textContent = image.alt;
 
         counter.textContent =
             `${activeIndex + 1} of ${activePhotos.length}`;
