@@ -4705,7 +4705,7 @@ body.shop-page .tpj-mascot-hero + .shop-content
 }
 @media (min-width: 1201px) {
     body.shop-page .tpj-mascot-hero .tpj-banner-copy {
-        translate: 160px 0;
+        translate: 300px 0;
     }
 }
 /* Chocolate splash beside the hero text */
