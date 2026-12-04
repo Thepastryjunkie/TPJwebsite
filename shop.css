@@ -4475,4 +4475,144 @@ body.shop-page .signature-cake-tagline {
     }
 }
 body.shop-page .site-footer .footer-texas { color: #e4c8ba; }
+/* SHOP: tighter hero and smoother menu transition */
+@media (min-width: 1101px) {
+    body.shop-page .shop-main {
+        background: #fff5f1;
+    }
 
+    /* Slightly shorter opening */
+    body.shop-page .tpj-banner {
+        aspect-ratio: 2048 / 540;
+        background: transparent;
+    }
+
+    /* Blend the artwork's lower edge into the page */
+    body.shop-page .tpj-banner-image {
+        -webkit-mask-image: linear-gradient(
+            to bottom,
+            #000 0%,
+            #000 92%,
+            transparent 100%
+        );
+
+        mask-image: linear-gradient(
+            to bottom,
+            #000 0%,
+            #000 92%,
+            transparent 100%
+        );
+    }
+
+    /* Bring the cupcake heading and products up slightly */
+    body.shop-page .cupcake-section .dessert-section-intro {
+        width: 84%;
+        margin: 440px auto 35px 0;
+    }
+}
+/* =====================================================
+   SECTION DRIP IMAGES
+===================================================== */
+
+body.shop-page {
+    --drip-size-scale: 1;
+}
+
+body.shop-page :is(
+    .jar-section,
+    .apple-section,
+    .signature-cake-section,
+    .chocolate-collection
+) {
+    position: relative;
+}
+
+body.shop-page :is(
+    .jar-section,
+    .apple-section,
+    .signature-cake-section,
+    .chocolate-collection
+)::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: auto;
+    z-index: 1;
+    margin: 0;
+    pointer-events: none;
+
+    background-repeat: no-repeat;
+    background-size: contain;
+}
+
+/* Cheesecake jars: top right */
+body.shop-page .jar-section::before {
+     top: calc(-29px * var(--drip-size-scale));
+    right: 0;
+    left: auto;
+
+    width: min(58%, calc(600px * var(--drip-size-scale)));
+    height: calc(195px * var(--drip-size-scale));
+
+       background-image: url("images/Shop/Chocolate Drip/white-drip-05.png");
+    background-position: right top;
+}
+
+/* Cheesecake apples: top left */
+body.shop-page .apple-section::before {
+    top: calc(-30px * var(--drip-size-scale));
+    left: 0;
+    right: auto;
+
+    width: min(58%, calc(600px * var(--drip-size-scale)));
+    height: calc(195px * var(--drip-size-scale));
+
+    background-image: url("images/Shop/Chocolate Drip/white-drip-05.png");
+    background-position: left top;
+}
+
+/* Signature cakes: top right */
+body.shop-page .signature-cake-section::before {
+    top: calc(-32px * var(--drip-size-scale));
+    right: 0;
+    left: auto;
+
+    width: min(58%, calc(600px * var(--drip-size-scale)));
+    height: calc(195px * var(--drip-size-scale));
+
+    background-image: url("images/Shop/Chocolate Drip/white-drip-05.png");
+    background-position: right top;
+}
+
+/* Chocolate treats: top left */
+body.shop-page .chocolate-collection::before {
+     top: calc(-31px * var(--drip-size-scale));
+    left: 0;
+    right: auto;
+
+    width: min(58%, calc(600px * var(--drip-size-scale)));
+    height: calc(195px * var(--drip-size-scale));
+
+    background-image: url("images/Shop/Chocolate Drip/white-drip-05.png");
+    background-position: left top;
+}
+
+/* Compensate for the existing desktop menu zoom */
+@media (min-width: 1200px) {
+    body.shop-page {
+        --drip-size-scale: 2;
+    }
+}
+
+/* Phone sizes */
+@media (max-width: 700px) {
+    body.shop-page :is(
+        .jar-section,
+        .apple-section,
+        .signature-cake-section,
+        .chocolate-collection
+    )::before {
+        width: 35%;
+        height: 75px;
+    }
+}
