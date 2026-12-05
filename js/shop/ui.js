@@ -10,7 +10,7 @@ const API = (
     window.TPJShopSettings?.apiBase || ""
 ).replace(/\/$/, "");
 
-const KEY = "tpj.shop.cart.v1";
+
 
 const $ = (selector, root = document) =>
     root.querySelector(selector);
@@ -35,7 +35,7 @@ const clone = value =>
 
 const uid = () => crypto.randomUUID();
 
-let cart = [];
+let cart = window.TPJCart.read();
 
 let availability = {
     revision: 0,
@@ -56,31 +56,8 @@ let requestBody = null;
    SAVED CART
 ===================================================== */
 
-try {
-    const saved = JSON.parse(
-        localStorage.getItem(KEY)
-    );
-
-    if (Array.isArray(saved?.items)) {
-        cart = saved.items.slice(0, 100);
-    }
-} catch {
-    /* A missing or unreadable saved cart starts empty. */
-}
-
 function persist() {
-    try {
-        localStorage.setItem(
-            KEY,
-            JSON.stringify({
-                status: "Draft Cart",
-                items: cart
-            })
-        );
-    } catch {
-        /* The current cart still works if storage is unavailable. */
-    }
-
+    window.TPJCart.save(cart);
     requestKey = null;
     requestBody = null;
 
@@ -4378,26 +4355,14 @@ $$(
     );
 });
 
-window.addEventListener(
-    "storage",
-    event => {
-        if (
-            event.key === KEY &&
-            !dialog.open
-        ) {
-            try {
-                cart =
-                    JSON.parse(
-                        event.newValue
-                    )?.items || [];
-
-                updateCount();
-            } catch {
-                /* Ignore malformed storage updates. */
-            }
-        }
-    }
-);
+window.addEventListener("tpj-cart-refresh", event => {
+    if (JSON.stringify(cart) === JSON.stringify(event.detail)) return;
+    cart = event.detail;
+    requestKey = null;
+    requestBody = null;
+    updateCount();
+    if (dialog.open) openCart();
+});
 
 updateCount();
 // Links from other pages open the saved cart immediately.

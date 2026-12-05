@@ -101,14 +101,55 @@ document.addEventListener("DOMContentLoaded", () => {
     if (bottom) bottom.before(contact);
     else footer.append(contact);
 });
+/* Draft dessert carts expire 24 hours after their last edit. */
+window.TPJCart = (() => {
+    const key = "tpj.shop.cart.v1";
+    const lifetime = 24 * 60 * 60 * 1000;
+    let timer;
+    let memory;
+    let memoryOnly = false;
+    function save(items) {
+        const record = { status: "Draft Cart", items, expiresAt: Date.now() + lifetime };
+        memory = record;
+        try {
+            if (items.length) localStorage.setItem(key, JSON.stringify(record));
+            else localStorage.removeItem(key);
+        } catch { memoryOnly = true; }
+        schedule(record);
+    }
+    function schedule(record) {
+        clearTimeout(timer);
+        if (record?.items.length) {
+            timer = setTimeout(refresh, Math.max(0, record.expiresAt - Date.now()));
+        }
+    }
+    function read() {
+        let record = memory;
+        try { if (!memoryOnly) record = JSON.parse(localStorage.getItem(key)); }
+        catch { /* Fall back to this tab. */ }
+        if (!Array.isArray(record?.items) || !record.items.length) return [];
+        if (!Number.isFinite(record.expiresAt)) save(record.items);
+        else if (record.expiresAt <= Date.now()) { save([]); return []; }
+        else schedule(record);
+        return record.items;
+    }
+    function refresh() {
+        const items = read();
+        window.dispatchEvent(new CustomEvent("tpj-cart-refresh", {detail: items}));
+    }
+    window.addEventListener("storage", e => { if (!e.key || e.key === key) refresh(); });
+    window.addEventListener("pageshow", refresh);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+    return {read, save};
+})();
+
 /* Shared header and saved cart */
 (() => {
     const root = new URL("../", document.currentScript.src);
     const url = path => new URL(path, root).href;
-    const key = "tpj.shop.cart.v1";
-
     document.addEventListener("DOMContentLoaded", () => {
-        const header = document.querySelector("header");
+        const basics = document.getElementById("basicsSiteHeader");
+        const header = basics || document.querySelector("header");
 
         // Give the policy and FAQ pages the full site header.
         if (header && !header.querySelector(".header-inner")) {
@@ -136,7 +177,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     >
                         <img
                             class="header-logo"
-                            src="${url("images/brand/TPJ-Wordmark-Light1.png")}"
+                            src="${url(basics ? "images/brand/The Pastry Junkie Primary Wordmark Straight.png" : "images/brand/TPJ-Wordmark-Light1.png")}"
                             alt="The Pastry Junkie"
                         >
                     </a>
@@ -147,7 +188,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         aria-label="Main navigation"
                     >
                         <a href="${url("index.html")}">Home</a>
-                        <a href="${url("pages/shop.html")}">Shop</a>
+                        <a href="${url("pages/shop.html")}">Menu</a>
                         <a href="${url("pages/cake-builder.html")}">
                             Custom Cakes
                         </a>
@@ -168,7 +209,7 @@ document.addEventListener("DOMContentLoaded", () => {
                                 <circle cx="18" cy="20" r="1"></circle>
                             </svg>
 
-                            <span class="cart-count">0</span>
+                            <span class="cart-count"></span>
                         </a>
                     </div>
                 </div>
@@ -210,6 +251,19 @@ document.addEventListener("DOMContentLoaded", () => {
             ".site-header .search-button, .site-header .account-button"
         ).forEach(element => element.remove());
 
+        if (basics) {
+            const current = basics.querySelector('a[href$="/cake-builder.html"]');
+            current.classList.add("active-nav-link");
+            current.setAttribute("aria-current", "page");
+        }
+        document.querySelectorAll(".site-header .cart-button").forEach(button => {
+            if (!button.querySelector(".cart-count")) {
+                const badge = document.createElement("span");
+                badge.className = "cart-count";
+                button.append(badge);
+            }
+        });
+
         const isShop = [...document.scripts].some(script =>
             new URL(script.src || location.href)
                 .pathname.endsWith("/js/shop/ui.js")
@@ -223,17 +277,7 @@ document.addEventListener("DOMContentLoaded", () => {
         let livePrices = false;
         let loading;
 
-        function readCart() {
-            try {
-                const saved = JSON.parse(localStorage.getItem(key));
-
-                return Array.isArray(saved?.items)
-                    ? saved.items
-                    : [];
-            } catch {
-                return [];
-            }
-        }
+        const readCart = window.TPJCart.read;
 
         function updateCount() {
             const total = readCart().reduce(
@@ -248,14 +292,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
         updateCount();
 
-        window.addEventListener("pageshow", updateCount);
-
-        window.addEventListener("storage", event => {
-            if (event.key === key || event.key === null) {
-                updateCount();
-
-                if (dialog?.open) drawCart();
-            }
+        window.addEventListener("tpj-cart-refresh", () => {
+            updateCount();
+            if (dialog?.open) drawCart();
         });
 
         function loadScript(path, globalName) {
@@ -339,7 +378,7 @@ document.addEventListener("DOMContentLoaded", () => {
             let subtotal = 0;
             let allPriced = livePrices;
 
-            items.forEach((item, index) => {
+            items.forEach(item => {
                 let quoted;
 
                 try {
@@ -409,16 +448,11 @@ document.addEventListener("DOMContentLoaded", () => {
                 remove.addEventListener("click", () => {
                     const saved = readCart();
 
-                    saved.splice(index, 1);
+                    const position = saved.findIndex(entry => entry.id === item.id);
+                    if (position >= 0) saved.splice(position, 1);
 
                     try {
-                        localStorage.setItem(
-                            key,
-                            JSON.stringify({
-                                status: "Draft Cart",
-                                items: saved
-                            })
-                        );
+                        window.TPJCart.save(saved);
 
                         updateCount();
                         drawCart();

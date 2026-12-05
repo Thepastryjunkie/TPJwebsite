@@ -1,0 +1,608 @@
+diff --git a/cake-builder.css b/cake-builder.css
+index a5f178b..38bc9e8 100644
+--- a/cake-builder.css
++++ b/cake-builder.css
+@@ -16008,4 +16008,113 @@ and (pointer: coarse) {
+         font-size: clamp(30px, 4.5vw, 44px);
+         line-height: 1.08;
+     }
+-}
+\ No newline at end of file
++}
++/* Basics shares the storefront navigation inside its pink builder bar. */
++#basicsSiteHeader { display: none; }
++.cake-builder-app:has(#builderStep1.is-active) #basicsSiteHeader { display: block; }
++.cake-builder-app:has(#builderStep1.is-active) .builder-header-inner { display: none; }
++#basicsSiteHeader .header-inner {
++    display: grid;
++    grid-template-columns: minmax(180px, 1fr) auto 42px;
++    align-items: center;
++    gap: 24px;
++    max-width: 1560px;
++    min-height: var(--builder-header-height);
++    margin: auto;
++    padding: 0 var(--side-padding);
++}
++#basicsSiteHeader .header-logo { display: block; width: min(100%, 420px); max-height: var(--builder-header-height); object-fit: contain; }
++#basicsSiteHeader .main-navigation { display: flex; gap: 18px; align-items: center; }
++#basicsSiteHeader a { color: #421a12; font-weight: 800; text-decoration: none; }
++#basicsSiteHeader .main-navigation a { text-transform: uppercase; }
++#basicsSiteHeader .active-nav-link { border-bottom: 3px solid #e5448e; }
++#basicsSiteHeader .cart-button { position: relative; display: grid; place-items: center; width: 40px; height: 40px; }
++#basicsSiteHeader .cart-button svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; }
++#basicsSiteHeader .cart-count { position: absolute; right: 0; top: 0; background: #b71a63; color: white; border-radius: 20px; padding: 0 5px; font-size: 11px; }
++#basicsSiteHeader .mobile-menu-button { display: none; }
++@media (max-width: 1100px) {
++    #basicsSiteHeader .header-inner { grid-template-columns: 42px 1fr 42px; gap: 8px; }
++    #basicsSiteHeader .header-logo-link { justify-self: center; }
++    #basicsSiteHeader .header-logo { max-width: 58vw; }
++    #basicsSiteHeader .mobile-menu-button { display: grid; gap: 4px; padding: 10px; background: transparent; border: 0; }
++    #basicsSiteHeader .mobile-menu-button span { height: 2px; background: #421a12; }
++    #basicsSiteHeader .main-navigation { display: none; }
++    #basicsSiteHeader .main-navigation.is-open { position: absolute; inset: 100% 0 auto; display: flex; align-items: flex-start; flex-direction: column; background: #fbd4e5; padding: 18px 24px; max-height: 70dvh; overflow-y: auto; }
++}
++/* Shared saved-cart popup */
++#tpjSiteCart {
++    box-sizing: border-box;
++    width: min(620px, calc(100% - 28px));
++    max-height: calc(100dvh - 40px);
++    margin: auto;
++    padding: 28px;
++    overflow-y: auto;
++    border: 1px solid #e9b8c8;
++    border-radius: 18px;
++    background: #fff9f5;
++    color: #421c15;
++    font-family: inherit;
++    line-height: 1.6;
++    box-shadow: 0 18px 70px rgb(66 28 21 / 20%);
++}
++
++#tpjSiteCart::backdrop {
++    background: rgb(40 20 15 / 55%);
++}
++
++#tpjSiteCart h2 {
++    margin: 10px 0 24px;
++    color: #b51558;
++    font-size: clamp(25px, 5vw, 32px);
++    line-height: 1.2;
++}
++
++#tpjSiteCart h3 {
++    margin: 0 0 8px;
++    font-size: 19px;
++}
++
++#tpjSiteCart p {
++    margin: 10px 0;
++}
++
++#tpjSiteCart ul {
++    padding-left: 20px;
++}
++
++#tpjSiteCart button {
++    padding: 8px 13px;
++    border: 1px solid #e9b8c8;
++    border-radius: 8px;
++    background: #fce5ed;
++    color: #421c15;
++    font: inherit;
++    cursor: pointer;
++}
++
++#tpjSiteCart .tpj-cart-close {
++    display: block;
++    margin-left: auto;
++}
++
++#tpjSiteCart .tpj-cart-item {
++    padding: 20px 0;
++    border-bottom: 1px solid #e9c9ce;
++}
++
++#tpjSiteCart .tpj-cart-continue {
++    display: block;
++    margin-top: 24px;
++    padding: 13px 18px;
++    border-radius: 10px;
++    background: #b51558;
++    color: #fff9f5;
++    text-align: center;
++    text-decoration: none;
++    font-weight: 700;
++}
++
++#tpjSiteCart :focus-visible {
++    outline: 3px solid #b51558;
++    outline-offset: 3px;
++}
+diff --git a/index.html b/index.html
+index 7d2f416..da6ac0a 100644
+--- a/index.html
++++ b/index.html
+@@ -70,7 +70,7 @@
+                 </a>
+ 
+                 <a href="pages/shop.html">
+-                    Shop
++                    Menu
+                 </a>
+ 
+                 <a href="pages/cake-builder.html">
+@@ -129,9 +129,7 @@
+                         <circle cx="18" cy="20" r="1"></circle>
+                     </svg>
+ 
+-                    <span class="cart-count">
+-                        0
+-                    </span>
++                    <span class="cart-count"></span>
+                 </a>
+ 
+             </div>
+@@ -927,7 +925,7 @@ decoding="async"
+     </footer>
+ 
+ 
+-    <script src="js/main.js?v=header-cart-2"></script>
++    <script src="js/main.js?v=menu-cart-1"></script>
+ 
+ </body>
+ 
+diff --git a/js/main.js b/js/main.js
+index 98d40d8..8d0c3bd 100644
+--- a/js/main.js
++++ b/js/main.js
+@@ -101,14 +101,55 @@ document.addEventListener("DOMContentLoaded", () => {
+     if (bottom) bottom.before(contact);
+     else footer.append(contact);
+ });
++/* Draft dessert carts expire 24 hours after their last edit. */
++window.TPJCart = (() => {
++    const key = "tpj.shop.cart.v1";
++    const lifetime = 24 * 60 * 60 * 1000;
++    let timer;
++    let memory;
++    let memoryOnly = false;
++    function save(items) {
++        const record = { status: "Draft Cart", items, expiresAt: Date.now() + lifetime };
++        memory = record;
++        try {
++            if (items.length) localStorage.setItem(key, JSON.stringify(record));
++            else localStorage.removeItem(key);
++        } catch { memoryOnly = true; }
++        schedule(record);
++    }
++    function schedule(record) {
++        clearTimeout(timer);
++        if (record?.items.length) {
++            timer = setTimeout(refresh, Math.max(0, record.expiresAt - Date.now()));
++        }
++    }
++    function read() {
++        let record = memory;
++        try { if (!memoryOnly) record = JSON.parse(localStorage.getItem(key)); }
++        catch { /* Fall back to this tab. */ }
++        if (!Array.isArray(record?.items) || !record.items.length) return [];
++        if (!Number.isFinite(record.expiresAt)) save(record.items);
++        else if (record.expiresAt <= Date.now()) { save([]); return []; }
++        else schedule(record);
++        return record.items;
++    }
++    function refresh() {
++        const items = read();
++        window.dispatchEvent(new CustomEvent("tpj-cart-refresh", {detail: items}));
++    }
++    window.addEventListener("storage", e => { if (!e.key || e.key === key) refresh(); });
++    window.addEventListener("pageshow", refresh);
++    document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
++    return {read, save};
++})();
++
+ /* Shared header and saved cart */
+ (() => {
+     const root = new URL("../", document.currentScript.src);
+     const url = path => new URL(path, root).href;
+-    const key = "tpj.shop.cart.v1";
+-
+     document.addEventListener("DOMContentLoaded", () => {
+-        const header = document.querySelector("header");
++        const basics = document.getElementById("basicsSiteHeader");
++        const header = basics || document.querySelector("header");
+ 
+         // Give the policy and FAQ pages the full site header.
+         if (header && !header.querySelector(".header-inner")) {
+@@ -136,7 +177,7 @@ document.addEventListener("DOMContentLoaded", () => {
+                     >
+                         <img
+                             class="header-logo"
+-                            src="${url("images/brand/TPJ-Wordmark-Light1.png")}"
++                            src="${url(basics ? "images/brand/The Pastry Junkie Primary Wordmark Straight.png" : "images/brand/TPJ-Wordmark-Light1.png")}"
+                             alt="The Pastry Junkie"
+                         >
+                     </a>
+@@ -147,7 +188,7 @@ document.addEventListener("DOMContentLoaded", () => {
+                         aria-label="Main navigation"
+                     >
+                         <a href="${url("index.html")}">Home</a>
+-                        <a href="${url("pages/shop.html")}">Shop</a>
++                        <a href="${url("pages/shop.html")}">Menu</a>
+                         <a href="${url("pages/cake-builder.html")}">
+                             Custom Cakes
+                         </a>
+@@ -168,7 +209,7 @@ document.addEventListener("DOMContentLoaded", () => {
+                                 <circle cx="18" cy="20" r="1"></circle>
+                             </svg>
+ 
+-                            <span class="cart-count">0</span>
++                            <span class="cart-count"></span>
+                         </a>
+                     </div>
+                 </div>
+@@ -210,6 +251,19 @@ document.addEventListener("DOMContentLoaded", () => {
+             ".site-header .search-button, .site-header .account-button"
+         ).forEach(element => element.remove());
+ 
++        if (basics) {
++            const current = basics.querySelector('a[href$="/cake-builder.html"]');
++            current.classList.add("active-nav-link");
++            current.setAttribute("aria-current", "page");
++        }
++        document.querySelectorAll(".site-header .cart-button").forEach(button => {
++            if (!button.querySelector(".cart-count")) {
++                const badge = document.createElement("span");
++                badge.className = "cart-count";
++                button.append(badge);
++            }
++        });
++
+         const isShop = [...document.scripts].some(script =>
+             new URL(script.src || location.href)
+                 .pathname.endsWith("/js/shop/ui.js")
+@@ -223,17 +277,7 @@ document.addEventListener("DOMContentLoaded", () => {
+         let livePrices = false;
+         let loading;
+ 
+-        function readCart() {
+-            try {
+-                const saved = JSON.parse(localStorage.getItem(key));
+-
+-                return Array.isArray(saved?.items)
+-                    ? saved.items
+-                    : [];
+-            } catch {
+-                return [];
+-            }
+-        }
++        const readCart = window.TPJCart.read;
+ 
+         function updateCount() {
+             const total = readCart().reduce(
+@@ -248,14 +292,9 @@ document.addEventListener("DOMContentLoaded", () => {
+ 
+         updateCount();
+ 
+-        window.addEventListener("pageshow", updateCount);
+-
+-        window.addEventListener("storage", event => {
+-            if (event.key === key || event.key === null) {
+-                updateCount();
+-
+-                if (dialog?.open) drawCart();
+-            }
++        window.addEventListener("tpj-cart-refresh", () => {
++            updateCount();
++            if (dialog?.open) drawCart();
+         });
+ 
+         function loadScript(path, globalName) {
+@@ -339,7 +378,7 @@ document.addEventListener("DOMContentLoaded", () => {
+             let subtotal = 0;
+             let allPriced = livePrices;
+ 
+-            items.forEach((item, index) => {
++            items.forEach(item => {
+                 let quoted;
+ 
+                 try {
+@@ -409,16 +448,11 @@ document.addEventListener("DOMContentLoaded", () => {
+                 remove.addEventListener("click", () => {
+                     const saved = readCart();
+ 
+-                    saved.splice(index, 1);
++                    const position = saved.findIndex(entry => entry.id === item.id);
++                    if (position >= 0) saved.splice(position, 1);
+ 
+                     try {
+-                        localStorage.setItem(
+-                            key,
+-                            JSON.stringify({
+-                                status: "Draft Cart",
+-                                items: saved
+-                            })
+-                        );
++                        window.TPJCart.save(saved);
+ 
+                         updateCount();
+                         drawCart();
+diff --git a/js/shop/ui.js b/js/shop/ui.js
+index fbd3984..9c42d07 100644
+--- a/js/shop/ui.js
++++ b/js/shop/ui.js
+@@ -10,7 +10,7 @@ const API = (
+     window.TPJShopSettings?.apiBase || ""
+ ).replace(/\/$/, "");
+ 
+-const KEY = "tpj.shop.cart.v1";
++
+ 
+ const $ = (selector, root = document) =>
+     root.querySelector(selector);
+@@ -35,7 +35,7 @@ const clone = value =>
+ 
+ const uid = () => crypto.randomUUID();
+ 
+-let cart = [];
++let cart = window.TPJCart.read();
+ 
+ let availability = {
+     revision: 0,
+@@ -56,31 +56,8 @@ let requestBody = null;
+    SAVED CART
+ ===================================================== */
+ 
+-try {
+-    const saved = JSON.parse(
+-        localStorage.getItem(KEY)
+-    );
+-
+-    if (Array.isArray(saved?.items)) {
+-        cart = saved.items.slice(0, 100);
+-    }
+-} catch {
+-    /* A missing or unreadable saved cart starts empty. */
+-}
+-
+ function persist() {
+-    try {
+-        localStorage.setItem(
+-            KEY,
+-            JSON.stringify({
+-                status: "Draft Cart",
+-                items: cart
+-            })
+-        );
+-    } catch {
+-        /* The current cart still works if storage is unavailable. */
+-    }
+-
++    window.TPJCart.save(cart);
+     requestKey = null;
+     requestBody = null;
+ 
+@@ -4378,26 +4355,14 @@ $$(
+     );
+ });
+ 
+-window.addEventListener(
+-    "storage",
+-    event => {
+-        if (
+-            event.key === KEY &&
+-            !dialog.open
+-        ) {
+-            try {
+-                cart =
+-                    JSON.parse(
+-                        event.newValue
+-                    )?.items || [];
+-
+-                updateCount();
+-            } catch {
+-                /* Ignore malformed storage updates. */
+-            }
+-        }
+-    }
+-);
++window.addEventListener("tpj-cart-refresh", event => {
++    if (JSON.stringify(cart) === JSON.stringify(event.detail)) return;
++    cart = event.detail;
++    requestKey = null;
++    requestBody = null;
++    updateCount();
++    if (dialog.open) openCart();
++});
+ 
+ updateCount();
+ // Links from other pages open the saved cart immediately.
+diff --git a/pages/about.html b/pages/about.html
+index 4ef61fa..ed87d73 100644
+--- a/pages/about.html
++++ b/pages/about.html
+@@ -221,7 +221,7 @@
+     </a>
+     <nav class="main-navigation" id="mainNavigation" aria-label="Main navigation">
+       <a href="../index.html">Home</a>
+-      <a href="shop.html">Shop</a>
++      <a href="shop.html">Menu</a>
+       <a href="cake-builder.html">Custom Cakes</a>
+       <a href="gallery.html">Gallery</a>
+       <a href="about.html" class="active-nav-link" aria-current="page">About</a>
+@@ -508,6 +508,6 @@
+     </div>
+ </footer>
+ 
+-<script src="../js/main.js?v=header-cart-2"></script>
++<script src="../js/main.js?v=menu-cart-1"></script>
+ </body>
+ </html>
+\ No newline at end of file
+diff --git a/pages/cake-builder.html b/pages/cake-builder.html
+index c8accaf..ad1447c 100644
+--- a/pages/cake-builder.html
++++ b/pages/cake-builder.html
+@@ -23,7 +23,7 @@
+ </head>
+ <link
+     rel="stylesheet"
+-href="../cake-builder.css?v=20261025-desktop-repair-2"
++href="../cake-builder.css?v=basics-menu-1"
+ >
+ 
+ 
+@@ -37,6 +37,8 @@ href="../cake-builder.css?v=20261025-desktop-repair-2"
+ 
+         <header class="builder-header">
+ 
++            <div id="basicsSiteHeader"></div>
++
+             <div class="builder-header-inner">
+ 
+                 <a
+@@ -6895,6 +6897,7 @@ Inspiration is completely optional. Share up to five photos that help show me wh
+         </section>
+ 
+     </div>
++<script src="../js/main.js?v=menu-cart-1"></script>
+ <script
+ src="../js/cake-builder.js?v=details-20261107-1"
+ ></script>
+diff --git a/pages/contact.html b/pages/contact.html
+index 861010a..c908960 100644
+--- a/pages/contact.html
++++ b/pages/contact.html
+@@ -23,7 +23,7 @@
+ 
+             <nav class="main-navigation" id="mainNavigation" aria-label="Main navigation">
+                 <a href="../index.html">Home</a>
+-                <a href="shop.html">Shop</a>
++                <a href="shop.html">Menu</a>
+                 <a href="cake-builder.html">Custom Cakes</a>
+                 <a href="gallery.html">Gallery</a>
+                 <a href="about.html">About</a>
+@@ -159,6 +159,6 @@
+     </div>
+ </footer>
+ 
+-    <script src="../js/main.js?v=header-cart-2"></script>
++    <script src="../js/main.js?v=menu-cart-1"></script>
+ </body>
+ </html>
+diff --git a/pages/faq.html b/pages/faq.html
+index e133d75..0f94878 100644
+--- a/pages/faq.html
++++ b/pages/faq.html
+@@ -377,6 +377,6 @@
+     </div>
+ </footer>
+ 
+-    <script src="../js/main.js?v=header-cart-2"></script>
++    <script src="../js/main.js?v=menu-cart-1"></script>
+ </body>
+ </html>
+\ No newline at end of file
+diff --git a/pages/gallery.html b/pages/gallery.html
+index bf3cb7a..f920013 100644
+--- a/pages/gallery.html
++++ b/pages/gallery.html
+@@ -367,7 +367,7 @@
+ 
+             <nav class="main-navigation" id="mainNavigation" aria-label="Main navigation">
+                 <a href="../index.html">Home</a>
+-                <a href="shop.html">Shop</a>
++                <a href="shop.html">Menu</a>
+                 <a href="cake-builder.html">Custom Cakes</a>
+                 <a href="gallery.html" class="active-nav-link" aria-current="page">Gallery</a>
+                 <a href="about.html">About</a>
+@@ -565,7 +565,7 @@
+     </div>
+ </footer>
+ 
+-    <script src="../js/main.js?v=footer-contact-1"></script>
++    <script src="../js/main.js?v=menu-cart-1"></script>
+ <script>
+ (() => {
+     const productPhoto = filename =>
+diff --git a/pages/policies.html b/pages/policies.html
+index 2f03f46..bcce405 100644
+--- a/pages/policies.html
++++ b/pages/policies.html
+@@ -70,7 +70,7 @@
+ <script src="../js/order-terms.js?v=workflow-1" defer></script>
+ <script src="../js/policy-pages.js?v=workflow-1" defer></script>
+ </head>
+-<script src="../js/main.js?v=header-cart-2"></script>
++<script src="../js/main.js?v=menu-cart-1"></script>
+ <body>
+ <header class="site-header" data-tpj-shared-header></header>
+ <main>
+diff --git a/pages/privacy.html b/pages/privacy.html
+index e29969d..3f51157 100644
+--- a/pages/privacy.html
++++ b/pages/privacy.html
+@@ -69,7 +69,7 @@
+ <script src="../js/order-terms.js?v=qa-20261104-1" defer></script>
+ <script src="../js/policy-pages.js?v=qa-20261104-1" defer></script>
+ </head>
+-<script src="../js/main.js?v=header-cart-2"></script>
++<script src="../js/main.js?v=menu-cart-1"></script>
+ <body>
+ <header class="site-header" data-tpj-shared-header></header>
+ <main>
+diff --git a/pages/shop.html b/pages/shop.html
+index 929d27a..2e1fa35 100644
+--- a/pages/shop.html
++++ b/pages/shop.html
+@@ -72,7 +72,7 @@ content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+                     href="shop.html"
+                     class="active-nav-link"
+                 >
+-                    Shop
++                    Menu
+                 </a>
+ 
+                 <a href="cake-builder.html">
+@@ -131,9 +131,7 @@ content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+                         <circle cx="18" cy="20" r="1"></circle>
+                     </svg>
+ 
+-                    <span class="cart-count">
+-                        0
+-                    </span>
++                    <span class="cart-count"></span>
+                 </a>
+ 
+             </div>
+@@ -1262,7 +1260,7 @@ content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+     </div>
+ </footer>
+ 
+-<script src="../js/main.js?v=header-cart-2"></script>
++<script src="../js/main.js?v=menu-cart-1"></script>
+ 
+ <script src="../js/delivery.js?v=shop-1"></script>
+ 
+@@ -1275,7 +1273,7 @@ content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+ <script src="../js/shop/product-info.js?v=qa-agreed-20261106-1"></script>
+ 
+ <script src="../js/order-time.js?v=shop-fit-1"></script>
+-<script src="../js/shop/ui.js?v=header-cart-2"></script>
++<script src="../js/shop/ui.js?v=menu-cart-1"></script>
+ 
+ </body>
+ 
+diff --git a/pages/terms.html b/pages/terms.html
+index 45bcf0d..44df7fd 100644
+--- a/pages/terms.html
++++ b/pages/terms.html
+@@ -70,7 +70,7 @@
+ <script src="../js/order-terms.js?v=qa-agreed-20261106-1" defer></script>
+ <script src="../js/policy-pages.js?v=qa-agreed-20261106-1" defer></script>
+ </head>
+-<script src="../js/main.js?v=header-cart-2"></script>
++<script src="../js/main.js?v=menu-cart-1"></script>
+ <body>
+ <header class="site-header" data-tpj-shared-header></header>
+ <main>
