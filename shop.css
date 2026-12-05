@@ -4560,13 +4560,16 @@ transform: rotate(5deg) scale(1.10, 1.00);
 
     /* Enlarge the mascot from its center beneath the description. */
     body.shop-page .tpj-mascot-hero .tpj-banner-image {
-        width: 108%;
+        width: 115%;
         max-width: none;
         max-height: none;
         height: auto;
         justify-self: center;
         margin-inline: 0;
     }
+    body.shop-page .tpj-mascot-hero .tpj-banner-image {
+    translate: 0 3px;
+}
 }
 
 /* SHOP HERO — PHONE HELD HORIZONTALLY */
@@ -4583,6 +4586,6 @@ transform: rotate(5deg) scale(1.10, 1.00);
     body.shop-page .tpj-mascot-hero .tpj-banner-copy {
         width: min(100%, 32vw);
         justify-self: center;
-        translate: 22vw 0;
+        translate: 30vw 0;
     }
 }
