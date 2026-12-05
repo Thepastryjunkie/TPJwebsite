@@ -4294,19 +4294,7 @@ body.shop-page .signature-cake-tagline {
 @media(max-width:1100px){body.shop-page #mobileMenuButton{display:block;grid-column:1;grid-row:1}body.shop-page #mainNavigation{position:fixed;inset:var(--header-height) 0 0;z-index:1001;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:18px;padding:24px;background:var(--dark-chocolate,#2b140e);overflow-y:auto;opacity:0;visibility:hidden;transform:translateY(-15px)}body.shop-page #mainNavigation.is-open{opacity:1;visibility:visible;transform:none}body.shop-page #mainNavigation a{width:100%;font-size:22px}}
 /* Enlarge and lower the category heading groups within the existing artwork. */
 @media(min-width:1200px) and (hover:hover) and (pointer:fine){body.shop-page .cupcake-section .dessert-section-intro{width:84%;margin:490px auto 35px 0}body.shop-page .cupcake-section .dessert-section-title,body.shop-page .jar-section .jar-section-title,body.shop-page .apple-section .apple-section-title,body.shop-page .chocolate-collection .chocolate-collection-title{font-size:clamp(5.4rem,9.2vw,10rem)}body.shop-page .jar-section-intro,body.shop-page .apple-section-intro,body.shop-page .chocolate-collection-intro{padding-top:35px}}
-/* Keep the portrait artwork enlarged; lower it away from the title. */
-@media (max-width: 700px) and (orientation: portrait) {
-    body.shop-page .tpj-banner {
-        --shop-art-drop: clamp(18px, 6vw, 36px);
-    }
-    body.shop-page .tpj-banner-picture {
-        padding-bottom: var(--shop-art-drop);
-    }
-    body.shop-page .tpj-banner-image {
-        transform: translateY(var(--shop-art-drop)) scale(1.25);
-        transform-origin: center bottom;
-    }
-}
+
 /* Use the full card width for the jar and apple flavor names. */
 @media (min-width: 1101px) {
     body.shop-page :is(.jar-product, .apple-product) {
@@ -4548,5 +4536,53 @@ transform: rotate(5deg) scale(1.10, 1.00);
 
         pointer-events: none;
         z-index: 0;
+    }
+}
+/* SHOP HERO — PHONE HELD VERTICALLY */
+@media (max-width: 600px) and (orientation: portrait)
+       and (hover: none) and (pointer: coarse) {
+
+    /* Hide the separate splash and crumbs behind the words. */
+    body.shop-page .tpj-banner.tpj-mascot-hero::before {
+        display: none;
+    }
+
+    /* Give the mascot the full width of the hero. */
+    body.shop-page .tpj-banner.tpj-mascot-hero {
+        padding-inline: 0;
+    }
+
+    /* Keep the words centered with breathing room on both sides. */
+    body.shop-page .tpj-mascot-hero .tpj-banner-copy {
+        box-sizing: border-box;
+        padding-inline: 20px;
+    }
+
+    /* Enlarge the mascot from its center beneath the description. */
+    body.shop-page .tpj-mascot-hero .tpj-banner-image {
+        width: 108%;
+        max-width: none;
+        max-height: none;
+        height: auto;
+        justify-self: center;
+        margin-inline: 0;
+    }
+}
+
+/* SHOP HERO — PHONE HELD HORIZONTALLY */
+@media (max-width: 1000px) and (max-height: 500px)
+       and (orientation: landscape)
+       and (hover: none) and (pointer: coarse) {
+
+    /* Use the side-by-side layout even on shorter phones. */
+    body.shop-page .tpj-banner.tpj-mascot-hero {
+        grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    }
+
+    /* Move all three lines of copy together into the open pink space. */
+    body.shop-page .tpj-mascot-hero .tpj-banner-copy {
+        width: min(100%, 32vw);
+        justify-self: center;
+        translate: 22vw 0;
     }
 }
