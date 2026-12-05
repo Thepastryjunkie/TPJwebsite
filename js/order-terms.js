@@ -2,11 +2,11 @@
 window.TPJOrderTerms = {
   "version": "1",
   "shop": {
-    "title": "Shop Order Terms",
+    "title": "Dessert Menu Order Terms",
     "sections": [
       {
         "title": "Requests, Approval & Confirmation",
-        "text": "Submit Shop requests at least 72 hours before requested fulfillment, or the longer advance-notice period displayed in the Shop. An inquiry does not reserve a date. The Pastry Junkie reviews availability and sends a final, itemized approval. Full payment of the approved total, after acceptance of the agreement, is required to confirm a Shop order. No product is released before full payment is verified."
+        "text": "Submit Menu requests at least 72 hours before requested fulfillment, or the longer advance-notice period displayed in the Menu. An inquiry does not reserve a date. The Pastry Junkie reviews availability and sends a final, itemized approval. Full payment of the approved total, after acceptance of the agreement, is required to confirm a Dessert Menu order. No product is released before full payment is verified."
       },
       {
         "title": "Products, Quantities & Substitutions",
@@ -18,7 +18,7 @@ window.TPJOrderTerms = {
       },
       {
         "title": "Order Changes",
-        "text": "Request changes in writing. Changes depend on availability and preparation already completed, and are not effective until approved in writing by The Pastry Junkie. Any additional charges will be disclosed for written approval. For Shop orders already paid in full, the additional payment is due when the changes are approved and must be received before pickup or delivery. Previous payments remain credited toward the revised total. Changes cannot be guaranteed once preparation has begun."
+        "text": "Request changes in writing. Changes depend on availability and preparation already completed, and are not effective until approved in writing by The Pastry Junkie. Any additional charges will be disclosed for written approval. For Menu orders already paid in full, the additional payment is due when the changes are approved and must be received before pickup or delivery. Previous payments remain credited toward the revised total. Changes cannot be guaranteed once preparation has begun."
       },
       {
         "title": "Pickup & Delivery",
@@ -161,7 +161,7 @@ window.TPJOrderTerms = {
       },
       {
         "title": "Browser storage and third-party technology",
-        "text": "The Shop uses browser storage to preserve your cart. The Cake Builder uses browser storage to preserve submission references and reduce duplicates. Square may use browser and device information, cookies or similar technologies needed for secure payment and fraud prevention. We do not use this order workflow to sell customer information."
+        "text": "The Menu uses browser storage to preserve your cart. The Cake Builder uses browser storage to preserve submission references and reduce duplicates. Square may use browser and device information, cookies or similar technologies needed for secure payment and fraud prevention. We do not use this order workflow to sell customer information."
       },
       {
         "title": "Your requests",

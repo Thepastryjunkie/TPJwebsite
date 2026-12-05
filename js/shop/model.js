@@ -671,7 +671,7 @@
 
             } else {
                 fail(
-                    "Choose a valid Shop category."
+                    "Choose a valid Dessert category."
                 );
             }
 

@@ -4315,7 +4315,7 @@ const TPJWorkflow = (() => {
    fulfillment_date:b.fulfillmentDate,fulfillment_time:b.fulfillmentTime,fulfillment_at:new Date(fulfillment).toISOString(),balance_due_date:due,
    contract_required:cake?1:0,terms_json:JSON.stringify(terms),snapshot_json:JSON.stringify(snapshot),expires_at:new Date(expires).toISOString(),created_at:created,updated_at:created};
   const notification=await mail(env,o,o.id+':offer','Your order is ready for review',
-   cake?'Review your approved cake details, initial the three marked sections and sign the complete agreement before paying. Your date is secured only after the required initial payment is verified.':'Review your approved Shop order and terms, then pay in full to confirm.');
+   cake?'Review your approved cake details, initial the three marked sections and sign the complete agreement before paying. Your date is secured only after the required initial payment is verified.':'Review your approved Dessert Menu order and terms, then pay in full to confirm.');
   const fields=Object.keys(o),values=Object.values(o);
   const initialID=uuid(),balanceID=uuid();
   await env.DB.batch([
@@ -4339,7 +4339,7 @@ const TPJWorkflow = (() => {
   const signed={name,initials,termsHash:b.termsHash,termsVersion:terms.version,electronicConsent:true,authorized:true,signedAt:now(),userAgent:String(request.headers.get('User-Agent')||'').slice(0,300),signingIP:String(request.headers.get('CF-Connecting-IP')||'').slice(0,60)};
   if(o.status==='SIGNED')return tpjJSON({ok:true,offer:await view(env,o)});
   const prepared=await TPJSigning.prepare(request,env,o,b,signed);
-  const email=await mail(env,o,o.id+':signed',o.contract_required?'Your cake agreement is signed':'Your Shop agreement is accepted','Your signed agreement is attached for your records. Complete the required payment to secure your order.',['customer'],{record:{evidence:prepared.evidence,hash:prepared.hash},attachAgreement:true});
+  const email=await mail(env,o,o.id+':signed',o.contract_required?'Your cake agreement is signed':'Your Dessert Menu agreement is accepted','Your signed agreement is attached for your records. Complete the required payment to secure your order.',['customer'],{record:{evidence:prepared.evidence,hash:prepared.hash},attachAgreement:true});
   await env.DB.batch([
    ...prepared.queries,
    stmt(env,"UPDATE tpj_offers SET status='SIGNED',signature_json=?,accepted_at=?,updated_at=? WHERE id=? AND status='OPEN'",JSON.stringify(signed),signed.signedAt,signed.signedAt,o.id),

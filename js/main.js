@@ -432,7 +432,7 @@ window.TPJCart = (() => {
                     add(
                         row,
                         "p",
-                        "Open the Shop to review this saved item's details and availability."
+                        "Open the Cart to review this saved item's details and availability."
                     );
                 }
 
@@ -462,7 +462,7 @@ window.TPJCart = (() => {
                         add(
                             row,
                             "p",
-                            "Your browser could not save this change. Please try in the Shop."
+                            "Your browser could not save this change. Please try again."
                         );
                     }
                 });
@@ -480,7 +480,7 @@ window.TPJCart = (() => {
                 add(
                     dialog,
                     "p",
-                    "Final pricing, availability and pickup or delivery are reviewed in the Shop."
+                    "Final pricing, availability and pickup or delivery are reviewed in the Dessert Menu."
                 );
             }
 

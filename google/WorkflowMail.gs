@@ -63,7 +63,7 @@ function tpjBuildMail_(job) {
  if(job.data&&[1,2].includes(job.data.workflowVersion))return tpjBuildWorkflowMail_(job);
  const mail=tpjBuildLegacyMail_(job),d=job.data||{},cake=d.source==='cake_builder';
  const snapshot=d.order||{inquirySummary:d.inquirySummary};
- const message='Thank you for choosing The Pastry Junkie. Your '+(cake?'custom cake inquiry':'Shop order request')+' has been received. Please allow 24–48 hours for review. Your order is not confirmed yet; approval and the required payment are needed to secure it.';
+ const message='Thank you for choosing The Pastry Junkie. Your '+(cake?'custom cake inquiry':'Menu order request')+' has been received. Please allow 24–48 hours for review. Your order is not confirmed yet; approval and the required payment are needed to secure it.';
  mail.htmlBody=tpjEmailShell_('Your request is received',message,'<h2 style="font-size:18px">Your order request</h2><p><strong>Reference:</strong> '+escapeHtml_(d.requestId)+'</p>'+tpjSummaryHTML_(snapshot)+'<p>We’ll email your approved details and next steps after review.</p>',false,d.businessContact);
  return mail;
 }
@@ -140,7 +140,7 @@ function tpjNewOrderAlert_(job) {
   const d=job.data||{},h=escapeHtml_;
   const url='https://www.thepastryjunkie.com/pages/orders-admin.html';
   const title='The Pastry Junkie has a new order';
-  const message=(d.sandbox?'Sandbox test: ':'')+'A new '+(d.source==='cake_builder'?'custom cake inquiry':'Shop order request')+' is ready to review.';
+  const message=(d.sandbox?'Sandbox test: ':'')+'A new '+(d.source==='cake_builder'?'custom cake inquiry':'Menu order request')+' is ready to review.';
   return {to:'orders@thepastryjunkie.com',replyTo:TPJ_CONFIG.NOTIFICATION_EMAIL,
     name:TPJ_CONFIG.BUSINESS_NAME,subject:title,
     body:message+'\nOrder: '+d.reference+'\nOpen dashboard: '+url,

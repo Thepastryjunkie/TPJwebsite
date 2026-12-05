@@ -750,7 +750,7 @@ function tpjBuildLegacyMail_(job) {
 
   const kind = cake
     ? "Cake Vision inquiry"
-    : "Shop order request";
+    : "Menu order request";
 
   const heading = owner
     ? "New " + kind

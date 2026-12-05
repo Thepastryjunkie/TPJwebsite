@@ -3141,7 +3141,7 @@ function cartMarkup() {
                 <h3>
                     ${esc(
                         quoted?.title ||
-                        "Saved Shop item"
+                        "Saved dessert"
                     )}
                 </h3>
 
@@ -3666,8 +3666,7 @@ function openCheckout() {
                     <small>
                         Use this space for pickup, delivery,
                         or order-related notes.
-                        Design changes are not guaranteed
-                        through the Shop.
+                        Design changes are not guaranteed.
                     </small>
                 </label>
 
