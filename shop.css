@@ -274,84 +274,6 @@ body.shop-page .cupcake-section {
 }
 
 
-/* =========================================================
-   HUGE DECORATIVE CUPCAKES
-========================================================= */
-
-.cupcake-showcase {
-    position: absolute;
-
-    z-index: 1;
-
-    top: 5px;
-    right: max(-50px, calc((100vw - 1550px) / 2));
-
-    width: 760px;
-    height: 650px;
-
-    pointer-events: none;
-}
-
-
-.cupcake-feature {
-    position: absolute;
-
-    display: block;
-
-    object-fit: contain;
-
-    filter:
-        drop-shadow(
-            0 24px 30px
-            rgba(70, 35, 27, 0.18)
-        );
-}
-
-
-/* Giant hero cupcake */
-
-.cupcake-feature-main {
-    width: 500px;
-
-    right: -15px;
-    top: 45px;
-
-    z-index: 3;
-
-    transform:
-        rotate(2deg);
-}
-
-
-/* Floating strawberry cupcake */
-
-.cupcake-feature-left {
-    width: 280px;
-
-    left: 35px;
-    top: 20px;
-
-    z-index: 2;
-
-    transform:
-        rotate(-11deg);
-}
-
-
-/* Floating banana pudding cupcake */
-
-.cupcake-feature-bottom {
-    width: 260px;
-
-    right: 370px;
-    bottom: 0;
-
-    z-index: 4;
-
-    transform:
-        rotate(9deg);
-}
-
 
 /* =========================================================
    PRODUCT GRID
@@ -4547,7 +4469,7 @@ body.shop-page .tpj-mascot-hero + .shop-content
         font-size: clamp(32px, 7vw, 48px);
     }
 }
-/* Enlarge the artwork and let the chocolate hang down. */
+/* Desktop hero and cupcake menu placement */
 @media (min-width: 1101px) {
     body.shop-page .tpj-banner.tpj-mascot-hero {
         min-height: clamp(480px, calc(50vw - 460px), 800px);
@@ -4557,100 +4479,24 @@ body.shop-page .tpj-mascot-hero + .shop-content
     body.shop-page .tpj-mascot-hero .tpj-banner-image {
         position: absolute;
         top: 24px;
-        right: 0;
-        bottom: auto;
-        left: auto;
-
-        width: 54%;
-        max-width: none;
-        height: 920px;
-        max-height: none;
-
-        margin: 0;
-        object-fit: contain;
-        object-position: center top;
-    }
-}
-
-/* Compact cupcake heading and decorative artwork. */
-@media (min-width: 1101px) {
-    body.shop-page .tpj-mascot-hero + .shop-content
-    .cupcake-section > .dessert-section-inner {
-        padding-top: 40px;
-    }
-
-    body.shop-page .tpj-mascot-hero + .shop-content
-    .cupcake-section .dessert-section-intro {
-        min-height: 320px;
-        margin-top: 0;
-        margin-bottom: 24px;
-        padding: 0;
-        justify-content: flex-end;
-    }
-
-    body.shop-page .tpj-mascot-hero + .shop-content
-    .cupcake-section .cupcake-showcase {
-        top: 20px;
-        right: 32px;
-        width: 400px;
-        height: 320px;
-    }
-
-    body.shop-page .tpj-mascot-hero + .shop-content
-    .cupcake-section .cupcake-feature-main {
-        width: 230px;
-        top: 10px;
-        right: 0;
-        left: auto;
-    }
-
-    body.shop-page .tpj-mascot-hero + .shop-content
-    .cupcake-section .cupcake-feature-left {
-        width: 130px;
-        top: 0;
-        left: 0;
-        right: auto;
-    }
-
-    body.shop-page .tpj-mascot-hero + .shop-content
-    .cupcake-section .cupcake-feature-bottom {
-        width: 110px;
-        right: 160px;
-        bottom: 0;
-        left: auto;
-    }
-
-    body.shop-page .tpj-mascot-hero + .shop-content
-    .cupcake-section .dessert-product-grid {
-        margin-top: 40px;
-    }
-}
-
-/* Enlarge across the right side, keeping the top anchored. */
-@media (min-width: 1101px) {
-    body.shop-page .tpj-mascot-hero .tpj-banner-image {
-        position: absolute;
-        top: 24px;
-        left: 71%;
+        left: 55%;
         right: auto;
         bottom: auto;
 
         width: calc(
-            35% + max(0px, (100vw - 1280px) / 2) - 24px
+            55% + max(0px, (100vw - 1280px) / 2) - 24px
         );
 
         max-width: 1040px;
         height: auto;
         max-height: none;
-
         margin: 0;
+
         object-fit: contain;
         object-position: left top;
         transform: none;
     }
-}
-/* Compact cupcake heading and decorative artwork. */
-@media (min-width: 1101px) {
+
     body.shop-page .tpj-mascot-hero + .shop-content
     .cupcake-section > .dessert-section-inner {
         padding-top: 40px;
@@ -4659,43 +4505,9 @@ body.shop-page .tpj-mascot-hero + .shop-content
     body.shop-page .tpj-mascot-hero + .shop-content
     .cupcake-section .dessert-section-intro {
         min-height: 440px;
-        margin-top: 0;
-        margin-bottom: 24px;
+        margin: 0 auto 24px 0;
         padding: 0;
         justify-content: flex-end;
-    }
-
-    body.shop-page .tpj-mascot-hero + .shop-content
-    .cupcake-section .cupcake-showcase {
-        top: 20px;
-        right: 32px;
-        width: min(640px, 42%);
-        height: auto;
-        aspect-ratio: 16 / 13;
-    }
-
-    body.shop-page .tpj-mascot-hero + .shop-content
-    .cupcake-section .cupcake-feature-main {
-        width: 62.5%;
-        top: 10px;
-        right: 0;
-        left: auto;
-    }
-
-    body.shop-page .tpj-mascot-hero + .shop-content
-    .cupcake-section .cupcake-feature-left {
-        width: 34.375%;
-        top: 0;
-        left: 0;
-        right: auto;
-    }
-
-    body.shop-page .tpj-mascot-hero + .shop-content
-    .cupcake-section .cupcake-feature-bottom {
-        width: 29.6875%;
-        right: 42.1875%;
-        bottom: 0;
-        left: auto;
     }
 
     body.shop-page .tpj-mascot-hero + .shop-content
@@ -4703,30 +4515,36 @@ body.shop-page .tpj-mascot-hero + .shop-content
         margin-top: 80px;
     }
 }
+
 @media (min-width: 1201px) {
     body.shop-page .tpj-mascot-hero .tpj-banner-copy {
-        translate: 300px 0;
+        translate: 240px 0;
     }
 }
 /* Chocolate splash beside the hero text */
-@media (min-width: 1101px) {
+@media (min-width: 101px) {
     body.shop-page .tpj-banner.tpj-mascot-hero::before {
         content: "";
         position: absolute;
-        top: 0;
+        top: -50px;
 
         left: min(
-            0px,
-            calc((1280px - 100vw) / 2)
+            40px,
+            calc((1000px - 100vw) / 2)
         );
 
-        width: clamp(280px, 25vw, 460px);
-        height: clamp(360px, 30vw, 540px);
-
+        width: clamp(690px, 70vw, 1040px);
+        height: auto;
+        aspect-ratio: 1048 / 1190;
         background-image: url("images/Shop/chocolate splash hero.webp");
         background-repeat: no-repeat;
         background-position: left top;
-        background-size: 400% auto;
+        background-size: 50% auto;
+
+transform: rotate(5deg) scale(1.10, 1.00);
+
+        transform-origin:
+            left calc(clamp(1630px, 85vw, 2910px) / 2);
 
         pointer-events: none;
         z-index: 0;
