@@ -4586,6 +4586,6 @@ transform: rotate(5deg) scale(1.10, 1.00);
     body.shop-page .tpj-mascot-hero .tpj-banner-copy {
         width: min(100%, 32vw);
         justify-self: center;
-        translate: 30vw 0;
+        translate: 50vw 0;
     }
 }
