@@ -4518,7 +4518,7 @@ body.shop-page .tpj-mascot-hero + .shop-content
 
         left: min(
             40px,
-            calc((1000px - 100vw) / 2)
+            calc((1020px - 100vw) / 2)
         );
 
         width: clamp(690px, 70vw, 1040px);
@@ -4529,7 +4529,7 @@ body.shop-page .tpj-mascot-hero + .shop-content
         background-position: left top;
         background-size: 50% auto;
 
-transform: rotate(5deg) scale(1.10, 1.00);
+transform: rotate(5deg) scale(1.02, 1.00);
 
         transform-origin:
             left calc(clamp(1630px, 85vw, 2910px) / 2);
