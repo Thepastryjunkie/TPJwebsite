@@ -1,0 +1,421 @@
+.tpj-art {
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+.tpj-apron,
+.tpj-cakes {
+  width: 100px;
+  height: 90px;
+  margin: 0 auto 12px;
+}
+.welcome,
+.tpj-login {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+}
+.welcome {
+  background: linear-gradient(110deg, #ffe0ec, #fff7ea);
+  padding-top: 18px;
+  padding-bottom: 8px;
+  border: 1px solid #f2ccd3;
+}
+.welcome .tpj-drip,
+.tpj-login .tpj-drip {
+  position: absolute;
+  inset: -2px 0 auto;
+  width: 100%;
+  height: 29px;
+  object-fit: fill;
+  z-index: -1;
+}
+.welcome .tpj-sprinkles {
+  position: absolute;
+  right: 1%;
+  top: 6%;
+  width: 24%;
+  height: 88%;
+  z-index: -1;
+  opacity: 0.65;
+}
+.tpj-login {
+  padding-top: 34px;
+  background: linear-gradient(170deg, #fff2ef, #fff 54%);
+  border-radius: 20px;
+}
+body:not(.editing) main > h1:first-of-type {
+  font-family: Georgia, serif;
+  color: #51261a;
+  border-inline-start: 5px solid #f794ba;
+  padding-inline-start: 0.6rem;
+}
+.tpj-paper {
+  margin: auto;
+  max-width: 8.5in;
+  padding: clamp(0.8rem, 4vw, 3rem);
+  background: white;
+  border: 1px solid #ead5d1;
+  border-radius: 10px;
+  color: #42241b;
+  overflow-wrap: anywhere;
+}
+.tpj-paper header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 3px solid #8d2950;
+  padding-bottom: 1rem;
+  margin-bottom: 1.4rem;
+}
+.tpj-paper img {
+  width: min(40%, 170px);
+}
+.tpj-paper h2 {
+  font:
+    700 clamp(1.4rem, 3vw, 2rem) Georgia,
+    serif;
+}
+.tpj-paper table {
+  width: 100%;
+  table-layout: fixed;
+}
+.tpj-paper th,
+.tpj-paper td {
+  padding: 0.65rem 0.2rem;
+  border-bottom: 1px solid #efdfd7;
+  vertical-align: top;
+}
+.tpj-paper th:first-child {
+  width: 40%;
+}
+.tpj-paper tr,
+.tpj-paper section,
+.tpj-paper footer {
+  break-inside: avoid;
+}
+.tpj-paper footer {
+  border-top: 2px dotted #d896aa;
+  padding-top: 1rem;
+  margin-top: 2rem;
+}
+.tpj-paper .signature {
+  padding-top: 3rem;
+  border-bottom: 1px solid #51261a;
+}
+@media print {
+  body:has(.tpj-paper)
+    :is(
+      #rail,
+      header.navbar,
+      main > *:not(#detail),
+      #detail > *:not(#paper),
+      #paper > nav,
+      .toast-container
+    ) {
+    display: none !important;
+  }
+  body:has(.tpj-paper) :is(#shell, .department, main, #detail, #paper, .tpj-paper) {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
+    width: 100% !important;
+    max-width: none !important;
+    box-shadow: none !important;
+    border: 0 !important;
+    overflow: visible !important;
+  }
+  .tpj-paper {
+    font-size: 11pt;
+  }
+}
+
+.label-frame {
+  width: 100%;
+  min-width: 0;
+}
+#proof,
+.label-sheet article {
+  transform-origin: top left;
+  box-sizing: border-box;
+  width: 3in;
+  height: 2in;
+  padding: 0.075in;
+  border: 1px dashed #94766b;
+  background: #fff;
+  color: #351d17;
+  font:
+    8pt/1.16 Arial,
+    sans-serif;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  overflow: hidden;
+  break-inside: avoid;
+}
+#proof.large,
+.label-sheet article.large {
+  width: 4in;
+  height: 3in;
+  font-size: 10pt;
+  padding: 0.13in;
+}
+:is(#proof, .label-sheet article) header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 7pt;
+  color: #812645;
+  white-space: normal;
+}
+:is(#proof, .label-sheet article) img {
+  height: 0.22in;
+}
+:is(#proof, .label-sheet article) h3 {
+  font:
+    bold 11pt Georgia,
+    serif;
+  margin: 2px 0;
+}
+.label-sheet {
+  display: none;
+}
+@media print {
+  body:has(.label-sheet) > :not(.label-sheet) {
+    display: none !important;
+  }
+  body:has(.label-sheet) {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
+  }
+  .label-sheet {
+    display: block;
+    line-height: 0;
+  }
+  .label-sheet article {
+    display: inline-block;
+    vertical-align: top;
+  }
+}
+
+/* Preserve Tabler's active-step connector and expose the completed pickup stages. */
+main .steps.steps-green {
+  --tblr-steps-dot-size: clamp(1.05rem, 2vw, 1.45rem);
+  --tblr-steps-border-width: 3px;
+  --tblr-steps-inactive-color: #ebdcd4;
+}
+.steps.steps-green .step-item {
+  padding-top: calc(var(--tblr-steps-dot-size) + .42rem);
+}
+.steps.steps-green .step-item:has(~ .active)::before {
+  content: "✓";
+  font-weight: bold;
+}
+@media (max-width: 400px) {
+  .steps.steps-green .step-item {
+    font-size: .66rem;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+}
+/* ==========================================
+   TPJ SIGN-IN EXPERIENCE
+   ========================================== */
+
+body.tpj-signin-page {
+  margin: 0;
+  padding: 0;
+  background: #f8dce6;
+}
+
+.tpj-signin-page #shell {
+  width: 100%;
+  max-width: none;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+}
+
+.tpj-signin-layout {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 100dvh;
+  background: #f8dce6;
+}
+
+/* Chocolate brown brand header */
+
+.tpj-signin-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  min-height: 58px;
+  padding: 16px 24px;
+  background: #401d15;
+  color: #f8c9dc;
+}
+
+.tpj-signin-header span {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+/* Full-page illustration */
+
+.tpj-signin-page main.tpj-signin-main {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: none;
+  min-height: calc(100dvh - 58px);
+
+  margin: 0;
+  padding: 24px 16px 0;
+
+  background-color: #f8dce6;
+  background-image:
+    url('/pages/owner-next/images/brand/TPJ-Signin-Welcome.png');
+
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: contain;
+
+  /* Reserve space above the illustration
+     for the sign-in controls. */
+  background-origin: content-box;
+  padding-top: 145px;
+
+  box-sizing: border-box;
+}
+
+/* Minimal sign-in form */
+
+.tpj-signin-form {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+
+  width: min(280px, calc(100% - 32px));
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+/* Admin key input */
+
+.tpj-signin-key.form-control {
+  width: 100%;
+  height: 38px;
+  min-height: 38px;
+  padding: 8px 12px;
+
+  background: #fff5f8;
+  color: #401d15;
+
+  border: 1px solid #d6a7b8;
+  border-radius: 8px;
+  box-shadow: none;
+  text-align: center;
+}
+
+.tpj-signin-key.form-control:focus {
+  background: #fff9fb;
+  border-color: #a65c79;
+  box-shadow: 0 0 0 3px rgba(166, 92, 121, .15);
+}
+
+/* Unlock the Bakery button */
+
+.tpj-signin-button.btn {
+  width: auto;
+  min-width: 190px;
+  min-height: 38px;
+  padding: 9px 20px;
+
+  background: #401d15;
+  color: #f8c9dc;
+
+  border: 1px solid #401d15;
+  border-radius: 8px;
+
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: none;
+}
+
+.tpj-signin-button.btn:hover,
+.tpj-signin-button.btn:focus-visible {
+  background: #603024;
+  border-color: #603024;
+  color: #ffe4ee;
+}
+
+/* Authentication feedback */
+
+.tpj-signin-error {
+  color: #a12645;
+  font-size: 12px;
+  text-align: center;
+}
+
+.tpj-signin-error:empty {
+  display: none;
+}
+
+/* Offline development only */
+
+.tpj-signin-review {
+  color: #815467;
+  font-size: 11px;
+  text-decoration: none;
+}
+
+.tpj-signin-review:hover {
+  text-decoration: underline;
+}
+
+/* Responsive sign-in layout */
+
+@media (max-width: 600px) {
+  .tpj-signin-header {
+    justify-content: center;
+    padding: 14px 16px;
+  }
+
+  .tpj-signin-header span {
+    font-size: 13px;
+    letter-spacing: 1.5px;
+  }
+
+  .tpj-signin-page main.tpj-signin-main {
+    background-position: center center;
+    padding-top: 145px;
+  }
+
+  .tpj-signin-form {
+    width: min(250px, calc(100% - 32px));
+  }
+}

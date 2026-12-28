@@ -1,0 +1,20 @@
+
+.owner-actions details {border:1px solid var(--tblr-border-color); border-radius:var(--tblr-border-radius);margin:.8rem 0;padding:1rem}
+.owner-actions summary {cursor:pointer;font-weight:600}
+.owner-actions details[open]>summary {margin-bottom:1rem}
+.owner-actions label {display:block;margin-bottom:.8rem;overflow-wrap:anywhere}
+.owner-actions .menu-grid,.owner-actions [data-line] {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.8rem}
+.owner-actions .error,.owner-actions [role=alert] {color:var(--tblr-danger);white-space:pre-wrap}
+.owner-actions fieldset,.owner-actions section {padding:.85rem;margin-bottom:1rem;min-width:0}
+.owner-actions .btn{margin:.2rem;white-space:normal}
+.owner-actions input[type=checkbox]{margin-right:.4rem}
+.owner-actions [data-days]{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center}
+.owner-actions [data-days] button{padding:.4rem 0}
+.owner-actions [data-days] [aria-pressed=true],.owner-actions [data-days] .selected{background:var(--tblr-primary);color:white}
+.owner-actions [data-days] .blocked{box-shadow:inset 0 -3px var(--tblr-danger)}
+.owner-actions [data-message],.owner-actions [data-status]{position:sticky;top:0;z-index:2;background:var(--tblr-bg-surface);overflow-wrap:anywhere}
+.owner-actions [data-message]:empty{display:none}
+dialog.tpj-document-viewer {width:min(95vw,1100px);height:90vh;border:0;border-radius:.75rem}
+.tpj-document-viewer>div {display:flex;align-items:center;justify-content:space-between}
+.tpj-document-viewer iframe{width:100%;height:calc(100% - 4rem);border:none}
+dialog::backdrop{background:#20132388}
