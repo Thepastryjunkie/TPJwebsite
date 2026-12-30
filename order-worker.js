@@ -2792,7 +2792,7 @@ async function tpjPublicMediaRoute(request, env, id) {
   const media = await env.DB.prepare(`
     SELECT media.content_type FROM tpj_site_media media
     WHERE media.id = ? AND media.archived_at IS NULL AND media.existing_src IS NULL
-      AND EXISTS (
+      AND (EXISTS (
         SELECT 1 FROM tpj_site_live_pages page JOIN json_each(page.content, '$.photos') photo
         WHERE page.template = 'gallery' AND json_extract(photo.value, '$.assetId') = media.id
           AND COALESCE(json_extract(photo.value, '$.hidden'), 0) = 0
@@ -2804,13 +2804,14 @@ async function tpjPublicMediaRoute(request, env, id) {
             SELECT 1 FROM json_each(b.value,'$.elements') layer WHERE json_extract(layer.value,'$.assetId')=media.id
           )) AND COALESCE(json_extract(b.value,'$.visible'),1)=1 AND COALESCE(json_extract(page.content,'$.presentation.audience'),'public')='public'
         UNION ALL SELECT 1 FROM tpj_site_live_pages page WHERE page.id='site-copy' AND json_extract(page.content,'$.values.homeShareImage')='/media/'||media.id
-        UNION ALL SELECT 1 FROM tpj_existing_page_designs p JOIN tpj_existing_page_design_revisions r ON r.page_key=p.page_key AND r.revision=CASE WHEN p.scheduled_at<=strftime('%Y-%m-%dT%H:%M:%fZ','now') THEN p.scheduled_revision ELSE p.published_revision END JOIN json_each(r.design_json,'$.sections') s WHERE json_extract(s.value,'$.assetId')=media.id AND COALESCE(json_extract(s.value,'$.hidden'),0)=0
+      ) OR EXISTS (
+        SELECT 1 FROM tpj_existing_page_designs p JOIN tpj_existing_page_design_revisions r ON r.page_key=p.page_key AND r.revision=CASE WHEN p.scheduled_at<=strftime('%Y-%m-%dT%H:%M:%fZ','now') THEN p.scheduled_revision ELSE p.published_revision END JOIN json_each(r.design_json,'$.sections') s WHERE json_extract(s.value,'$.assetId')=media.id AND COALESCE(json_extract(s.value,'$.hidden'),0)=0
         UNION ALL SELECT 1 FROM tpj_existing_page_designs p JOIN tpj_existing_page_design_revisions r ON r.page_key=p.page_key AND r.revision=CASE WHEN p.scheduled_at<=strftime('%Y-%m-%dT%H:%M:%fZ','now') THEN p.scheduled_revision ELSE p.published_revision END JOIN json_each(r.design_json,'$.blocks') b
           WHERE (json_extract(b.value,'$.assetId')=media.id OR EXISTS(
             SELECT 1 FROM json_each(b.value,'$.elements') layer WHERE json_extract(layer.value,'$.assetId')=media.id
           )) AND COALESCE(json_extract(b.value,'$.visible'),1)=1
         UNION ALL SELECT 1 WHERE EXISTS(SELECT 1 FROM (${tpjCatalogImageReferences}) WHERE src='/media/'||media.id) OR EXISTS(SELECT 1 FROM tpj_business_config c,json_each(c.config_json,'$.productOrdering.published') r WHERE json_extract(r.value,'$.artwork')='/media/'||media.id)
-      )
+      ))
   `).bind(id).first();
   if (!media) throw tpjError("Image not found.", 404);
   const object = await env.SITE_MEDIA.get(id);
@@ -8823,7 +8824,9 @@ function tpjImageBytes(base64, contentType, maximum) {
   return data;
 }
 
+// Cloudflare D1 limits each compound SELECT to five terms. Group independent sources.
 const tpjCatalogImageReferences = `
+  WITH product_sources AS (
   SELECT json_extract(item.value,'$.image') AS src
   FROM tpj_business_config c, json_each(c.config_json,'$.customProducts') item
   UNION ALL
@@ -8834,7 +8837,7 @@ const tpjCatalogImageReferences = `
   FROM tpj_business_config c, json_each(c.config_json,'$.productPresentation') p
   UNION ALL
   SELECT photo.value AS src FROM tpj_business_config c,json_each(c.config_json,'$.productPhotos') product,json_each(product.value) photo
-  UNION ALL
+  ), builder_sources AS (
   SELECT json_extract(p.value,'$.image') AS src
   FROM tpj_builder_config c JOIN tpj_builder_versions v ON v.id=c.published_id, json_each(v.products) p
   WHERE json_extract(p.value,'$.enabled')=1
@@ -8842,7 +8845,8 @@ const tpjCatalogImageReferences = `
   UNION ALL SELECT COALESCE(c.image,s.image) FROM tpj_menu_sales s
     LEFT JOIN tpj_menu_campaigns c ON c.id=s.campaign_id
     WHERE s.closed_at IS NULL AND s.starts_at<=strftime('%Y-%m-%dT%H:%M:%fZ','now')
-      AND s.ends_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND (c.id IS NULL OR c.state='published')`;
+      AND s.ends_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND (c.id IS NULL OR c.state='published')
+  ) SELECT src FROM product_sources UNION ALL SELECT src FROM builder_sources`;
 
 // Share the same current revision set between the library and the archive guard.
 const tpjOwnerMediaLinks = `
@@ -8887,6 +8891,7 @@ async function tpjSiteMediaRoute(request, env) {
         JOIN tpj_settings s ON s.key='owner-media:'||m.id WHERE m.archived_at IS NULL`).all();
       const details = new Map(results.map(r => [r.id,JSON.parse(r.value_json)]));
       const refs=await db.prepare(`
+        WITH direct_links AS (
         SELECT 'cake' route,json_extract(p.value,'$.name') label,json_extract(p.value,'$.image') src
           FROM tpj_builder_config c JOIN tpj_builder_versions v ON v.id IN (c.draft_id,c.published_id),json_each(v.products) p
         UNION SELECT 'cake',json_extract(o.value,'$.label'),json_extract(o.value,'$.image') FROM tpj_builder_config c JOIN tpj_builder_versions v ON v.id IN(c.draft_id,c.published_id),json_each(v.options) o
@@ -8895,7 +8900,8 @@ async function tpjSiteMediaRoute(request, env) {
         UNION SELECT 'website',COALESCE(json_extract(r.content,'$.title'),p.id),'/media/'||j.value
           FROM tpj_site_pages p JOIN tpj_site_page_revisions r ON r.page_id=p.id AND r.revision IN (p.draft_revision,p.published_revision,p.scheduled_revision),json_tree(r.content) j
           WHERE p.archived_at IS NULL AND j.key='assetId'
-        UNION ${tpjOwnerMediaLinks}`).all();
+        ), owner_links AS (${tpjOwnerMediaLinks})
+        SELECT route,label,src FROM direct_links UNION SELECT route,label,src FROM owner_links`).all();
       const links=new Map();
       for(const {src,label,route} of refs.results)if(src){if(!links.has(src))links.set(src,[]);links.get(src).push({label,route});}
       for (const asset of assets){
@@ -9450,15 +9456,16 @@ async function tpjOwnerOverview(request, env) {
       db.prepare(`SELECT p.id,p.buyer_email AS email,h.event_id FROM tpj_ticket_purchases p JOIN tpj_ticket_holds h ON h.id=p.id WHERE p.environment=? AND (instr(lower(p.id),?)>0 OR instr(lower(p.buyer_email),?)>0 OR EXISTS(SELECT 1 FROM tpj_issued_tickets t WHERE t.purchase_id=p.id AND lower(t.code)=?)) ORDER BY p.created_at DESC LIMIT 10`).bind(environment,q,q,q).all()
     ]);
     const {results:commerce}=await db.prepare(`
-      SELECT route,label FROM (
+      WITH primary_results AS (
         SELECT 'inventory' route,name label FROM tpj_inventory_stock
         UNION ALL SELECT 'recipes',json_extract(j.value,'$.name') FROM tpj_settings s,json_each(s.value_json,'$.recipes') j WHERE s.key='owner-recipe-library-v1' AND NOT json_extract(j.value,'$.archived')
         UNION ALL SELECT 'modifiers',json_extract(j.value,'$.name') FROM tpj_modifier_config c,json_each(c.groups_json) j
         UNION ALL SELECT 'cake',json_extract(j.value,'$.name') FROM tpj_builder_config c JOIN tpj_builder_versions v ON v.id=c.draft_id,json_each(v.products) j
-        UNION ALL SELECT 'seasonal',name FROM tpj_menu_campaigns WHERE archived_at IS NULL
+        ), secondary_results AS (
+        SELECT 'seasonal' route,name label FROM tpj_menu_campaigns WHERE archived_at IS NULL
         UNION ALL SELECT 'menu',offer_name FROM tpj_menu_sales WHERE archived_at IS NULL
         UNION ALL SELECT 'images',COALESCE(json_extract(s.value_json,'$.name'),m.name) FROM tpj_site_media m LEFT JOIN tpj_settings s ON s.key='owner-media:'||m.id WHERE m.archived_at IS NULL
-      ) WHERE instr(lower(label),?)>0 ORDER BY label LIMIT 40`).bind(q).all();
+      ) SELECT route,label FROM (SELECT route,label FROM primary_results UNION ALL SELECT route,label FROM secondary_results) WHERE instr(lower(label),?)>0 ORDER BY label LIMIT 40`).bind(q).all();
     return tpjJSON({ ok: true, commerce,orders: orders.results, pages: pages.results,gifts:gifts.results,tickets:tickets.results,
       products: TPJ_M.withCatalog(TPJBusiness.catalog(catalog)).availabilityTargets().filter(([id, label]) => !catalog.config.removed?.includes(id) && label.toLowerCase().includes(q)).slice(0, 10) });
   }
