@@ -79,7 +79,7 @@ export function pageSettings(host, page, content, enabled, apply) {
  <button class="btn btn-sm btn-primary">Apply page settings</button></fieldset>
  <h4 class="mt-3">Revision and visibility</h4><p>Draft ${page.draft_revision} · Live ${page.live_revision ?? page.published_revision ?? '—'}</p>
  <p>${page.scheduled_revision == null ? 'No scheduled revision reported' : `Scheduled r${page.scheduled_revision} · ${escape(page.scheduled_from || '')} – ${escape(page.scheduled_until || '')}`}</p>
- <small>Publication and scheduling are disconnected.</small>`;
+ <small>Use the publication controls to publish, schedule, hide or restore a saved revision.</small>`;
   host.querySelector('button').onclick = () => {
     const edits = {};
     for (const input of host.querySelectorAll('[data-page-field]')) {

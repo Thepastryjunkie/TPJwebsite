@@ -1,13 +1,20 @@
+import {formControls,defaultFields} from './form-controls.js';
+import {roleTypes,roleEditor} from './role-editor.js';
+import {families,loadDesignFonts} from './typefaces.js';
+import {websiteInbox} from './website-inbox.js';
+import {nativePages,nativeKeys,nativeRecord,nativeDesign,nativeRows,nativeSectionControls,nativeProof,mayAddSections} from './existing-page-studio.js';
+import {eventEditor} from './owner-tools.js';
 import { manager, pageSettings, types, proof } from './page-manager.js';
 import { validLayout, layoutPanel } from './page-layout.js';
 import { escape } from './ui.js';
-import { fixture, download } from './record-api.js';
+import { ownerWrites, download } from './record-api.js';
 import { assetPicker } from './record-assets.js';
 import { mediaRows } from './media-rows.js';
 
 import { installGestures } from './canvas-gestures.js';
 import { fresh, canvasLayer, artSource } from './compositions.js';
 import { element, inspectLayers } from './layer-inspector.js';
+import {sectionDesignControls,sectionText,sectionLook,headingEffect,buttonLook} from './section-design-controls.js';
 const blockTypes = [
   'canvas',
   'faq',
@@ -34,7 +41,7 @@ const blockTypes = [
   'image-text',
   'action',
   'divider',
-  'spacer',
+  'spacer','contact-card','accordion','comparison','timeline','shape',
 ];
 const keys = (obj, list) => Object.keys(obj).every((k) => list.split(' ').includes(k));
 export function supported(page, content) {
@@ -47,7 +54,7 @@ export function supported(page, content) {
     !keys(content, 'title body presentation listed navLabel navOrder navVisible indexable') ||
     !keys(
       design,
-      'blocks subtitle hero assetId alt typography style layout face align corners headlineSize accent shareTitle shareDescription kind location visitDate hours details questions action link featured sections placement scope audience',
+      (page.existingKey?'existingSections existingOrder ':'')+'blocks subtitle hero assetId alt typography style layout face align corners headlineSize accent shareTitle shareDescription kind location visitDate hours details questions action link featured sections placement scope audience',
     )
   )
     return false;
@@ -63,20 +70,21 @@ export function supported(page, content) {
       action: 'actionLabel link',
     };
     if (
-      b.type === 'canvas' &&
+      (b.type === 'canvas'||b.overlay) &&
       (!Array.isArray(b.elements) ||
         !b.canvasHeights ||
         b.elements.some(
           (el) =>
             !keys(
               el,
-              'id kind name content text color fill size align shape link positions font lineHeight transform spacing weight radius shadow fillMode fill2 gradientAngle rotation italic locked hidden groupId borderWidth borderColor underline strike deviceStyles fit assetId alt focalX focalY opacity',
+              'id kind name content text color fill size align shape link positions font lineHeight transform spacing weight radius shadow fillMode fill2 gradientAngle rotation italic locked hidden groupId borderWidth borderColor underline strike deviceStyles fit assetId alt focalX focalY opacity zoom padding',
             ) || !['desktop', 'tablet', 'phone'].every((d) => el.positions?.[d]),
         ))
     )
       return false;
     const extras = {
       canvas: 'canvasHeights elements',
+      shape: 'shape fill height rotation opacity',comparison:'columns',
       columns: 'secondary',
       form: 'form',
       catalog: 'productKeys',
@@ -85,7 +93,7 @@ export function supported(page, content) {
     };
     return keys(
       b,
-      'id type heading body visible appearance responsive name arrangement creative look locked ' +
+      'id type heading body visible appearance responsive name arrangement creative look locked richText overlay ' + (b.overlay?' canvasHeights elements ':'')+
         (extra[b.type] || '') +
         ' ' +
         (extras[b.type] || '') +
@@ -100,7 +108,7 @@ export function supported(page, content) {
           'hours',
           'checklist',
           'testimonials',
-          'link-list',
+          'link-list','contact-card','accordion','comparison','timeline',
         ].includes(b.type)
           ? ' items'
           : ''),
@@ -124,16 +132,10 @@ const text = (tagName, value) => ({
   // GrapesJS text nodes already render literal text. Never parse page copy as HTML.
   components: [{ type: 'textnode', content: String(value || '') }],
 });
-const roleTypes = {
-  headline: 'Headline',
-  title: 'Section title',
-  paragraph: 'Paragraph',
-  button: 'Action',
-};
 function typeStyle(r) {
   if (!r) return {};
   return {
-    'font-family': r.font === 'system' ? 'system-ui' : r.font === 'Georgia' ? 'Georgia' : 'inherit',
+    'font-family': r.font === 'system' ? 'system-ui' : r.font === 'inherit' ? 'inherit' : JSON.stringify(r.font),
     'font-weight': String(r.weight),
     'font-size': r.size + 'px',
     'text-align': r.align,
@@ -157,7 +159,7 @@ function project(item, device, art, roles, layout) {
     artSource(item.studioImage) ||
     (cover && /^\/images\/products\/[a-z\d%_.()-]+$/i.test(item.hero) ? item.hero : null);
   if (
-    item.type === 'canvas' &&
+    (item.type === 'canvas'||item.overlay) &&
     Array.isArray(item.elements) &&
     item.elements.every((el) => el?.positions?.[device])
   ) {
@@ -193,7 +195,8 @@ function project(item, device, art, roles, layout) {
     });
   if (item.assetId && !src) children.push(text('small', 'Image unavailable'));
   if (item.type === 'divider') children.push({ ...lock, tagName: 'hr' });
-  const styled = (role, tag, value) => ({ ...text(tag, value), style: typeStyle(roles?.[role]) });
+  if(item.type==='shape')children.push({...lock,tagName:'div',style:{width:'70%',height:(item.height||120)+'px',background:item.fill||'#e8b6c6','border-radius':['circle','oval'].includes(item.shape)?'50%':item.shape==='arch'?'50% 50% 0 0':'0',transform:'rotate('+(item.rotation||0)+'deg)',opacity:(item.opacity??100)/100}});
+  const styled = (role, tag, value) => ({ ...text(tag, value), style: {...typeStyle(roles?.[role]),...(['headline','title'].includes(role)?headingEffect(item):{}),...sectionText(item.look?.text?.[role==='title'||role==='headline'?'heading':role==='paragraph'?'body':role],device),...(role==='button'?buttonLook(item):{})} });
   if (item.heading)
     children.push(
       styled(
@@ -207,7 +210,7 @@ function project(item, device, art, roles, layout) {
   if (item.secondary) children.push(text('p', item.secondary));
   if (Array.isArray(item.items)) for (const entry of item.items) children.push(text('p', entry));
   if (item.type === 'form')
-    for (const f of item.form?.fields || [])
+    for (const f of item.form?.fields || defaultFields())
       children.push(text('p', f.label + (f.required ? ' *' : '')));
   if (item.address) children.push(text('address', item.address));
   if (item.deadline) children.push(text('small', item.deadline));
@@ -251,6 +254,7 @@ function project(item, device, art, roles, layout) {
           ? '1px solid ' + layout.border
           : 'none',
       color: cssColor(a.text) || layout?.text || '#462d27',
+      ...sectionLook(item,art,artSource),
     },
     components: children,
   };
@@ -261,14 +265,15 @@ export function pageStudio(ed, session) {
     api = session.api,
     library = session.media;
   const canvas = ed.getContainer().closest('.studio');
+  let publications=session.pages.history;
   let pages = session.pages.pages.filter((p) => !p.archived_at);
   const art = new Map(mediaRows(library.assets).map((r) => [r.id, r.src || r.preview]));
   host.innerHTML = `<select class="form-select mb-2" aria-label="Page record"></select>
     <div class="btn-list mb-2"><button class="btn btn-sm" data-refresh>Reload</button>
-    ${fixture ? '<button class="btn btn-sm" data-new>New page</button><button class="btn btn-sm" data-copy>Recovery copy</button><button class="btn btn-primary btn-sm" data-save>Save draft</button>' : ''}</div>
-    ${fixture ? '<details class="mb-2" data-restore><summary>Recover text</summary><p class="small">Compare text from a downloaded recovery copy. Design, media and code stay unchanged.</p><input class="form-control" type="file" aria-label="Recovery file" accept=".json,application/json"><div data-diff></div></details>' : ''}
-<details data-manager class="mb-2"></details><details data-settings class="mb-2"></details>
-${fixture ? '<button class="btn btn-sm mb-2" data-storefront>Storefront preview</button>' : ''}
+    ${ownerWrites ? '<button class="btn btn-sm" data-existing>Existing website</button><button class="btn btn-sm" data-inbox>Website messages</button><button class="btn btn-sm" data-new>New page</button><button class="btn btn-sm" data-copy>Recovery copy</button><button class="btn btn-primary btn-sm" data-save>Save draft</button>' : ''}</div>
+    ${ownerWrites ? '<details class="mb-2" data-restore><summary>Recover text</summary><p class="small">Compare text from a downloaded recovery copy. Design, media and code stay unchanged.</p><input class="form-control" type="file" aria-label="Recovery file" accept=".json,application/json"><div data-diff></div></details>' : ''}
+<div data-publications class="mb-3"></div><details data-manager class="mb-2"></details><details data-settings class="mb-2"></details>
+${ownerWrites ? '<button class="btn btn-sm mb-2" data-storefront>Storefront preview</button>' : ''}
     <aside></aside>`;
   const q = (sel) => host.querySelector(sel),
     list = q('select'),
@@ -315,6 +320,9 @@ ${fixture ? '<button class="btn btn-sm mb-2" data-storefront>Storefront preview<
     session.report('Unsaved · ' + label());
   }
   const blocks = () => content.presentation?.blocks || [];
+  const isNative=()=>!!page?.existingKey;
+  const allowsSections=()=>!isNative()||mayAddSections(page.existingKey);
+  const native=()=>isNative()?nativeRows(page.existingKey,content.presentation||{}):[];
   const editable = () => !!page && !!content && supported(page, content);
   const label = () =>
     page.id
@@ -324,8 +332,14 @@ ${fixture ? '<button class="btn btn-sm mb-2" data-storefront>Storefront preview<
         page.version +
         (page.live_revision == null ? ' · Unpublished' : ' · Live ' + page.live_revision)
       : 'New draft';
+  function nativeCard(row,layout,roles) {
+    const {id,entry,value}=row,style=content.presentation?.style||{},heading=value.heading||entry[1];
+    const picture=art.get(value.assetId),pad=device==='phone'?(value.mobilePadding??value.padding):value.padding;
+    return {...lock,tagName:'section',selectable:true,hoverable:true,attributes:{'data-record':'native:'+id},style:{width:'100%','box-sizing':'border-box',padding:(pad??layout?.padding??18)+'px',background:value.background?(value.gradient?'linear-gradient(135deg,'+value.background+','+value.gradient+')':value.background):style.card||'#fff8f4',color:value.text||style.text||'#462d27','text-align':value.align||'left',border:'1px solid '+(style.border||'#ead9d3'),opacity:value.hidden ? 0.55 : 1},components:[{...text('h2',heading),style:{...typeStyle(roles?.title)}},...(picture?[{...lock,type:'image',src:picture,style:{width:'100%',height:'200px','object-fit':value.imageFit||'cover','object-position':(value.imageX??50)+'% '+(value.imageY??50)+'%'}}]:[]),text('small',value.hidden?'Hidden · selectable for restoration':'Original website section · Open storefront preview for exact artwork and layout')]};
+  }
   function paint() {
     const p = content.presentation || {};
+    loadDesignFonts(ed.Canvas.getDocument(),p);
     signature = undefined;
     ed.UndoManager.stop();
     const layout = validLayout(p.style) ? p.style : null;
@@ -347,8 +361,8 @@ ${fixture ? '<button class="btn btn-sm mb-2" data-storefront>Storefront preview<
               }
             : {}),
         },
-        components: [
-          {
+        components: [...native().map(r=>nativeCard(r,layout,p.typography?.roles)), ...[
+          ...(isNative()?[]:[{
             id: 'page',
             type: 'page',
             heading: content.title,
@@ -356,7 +370,7 @@ ${fixture ? '<button class="btn btn-sm mb-2" data-storefront>Storefront preview<
             assetId: p.assetId,
             hero: p.hero,
             appearance: { align: p.align },
-          },
+          }]),
           ...blocks(),
         ]
           .map((b) => project(b, device, art, p.typography?.roles, layout))
@@ -374,7 +388,7 @@ ${fixture ? '<button class="btn btn-sm mb-2" data-storefront>Storefront preview<
                   },
                 ]
               : [],
-          ),
+          )],
       },
     ]);
     ed.UndoManager.start();
@@ -382,7 +396,8 @@ ${fixture ? '<button class="btn btn-sm mb-2" data-storefront>Storefront preview<
     last = snapshot();
   }
   function inspect() {
-    pageSettings(q('[data-settings]'), page, content, editable() && !busy, (edits) => {
+    if(isNative())q('[data-settings]').innerHTML='<summary>Existing website settings</summary><p>The original address, navigation and protected page functions are preserved. Use Brand Kit and Design templates for typography and layout.</p>';
+    else pageSettings(q('[data-settings]'), page, content, editable() && !busy, (edits) => {
       if (!editable() || busy || diverged()) return warn();
       history.push(snapshot());
       future.length = 0;
@@ -398,6 +413,7 @@ ${fixture ? '<button class="btn btn-sm mb-2" data-storefront>Storefront preview<
     const block = blocks().find((b) => b.id === active);
     side.innerHTML = `<strong>${escape(label())}</strong>
       <label class="form-label my-2">Layer<select class="form-select" data-layer><option value="page">Page</option>
+      ${native().map(r=>`<option value="native:${escape(r.id)}">${escape(r.entry[1])}${r.value.hidden?' · Hidden':''}</option>`).join('')}
       ${blocks()
         .map((b, i) => `<option value="${escape(b.id)}">${i + 1} · ${escape(b.type)}</option>`)
         .join('')}</select></label>
@@ -445,22 +461,35 @@ ${fixture ? '<button class="btn btn-sm mb-2" data-storefront>Storefront preview<
       label.append(el);
       fields.append(label);
     };
-    if (!block) {
+    if(isNative()&&active.startsWith('native:')){
+      const box=document.createElement('div');fields.append(box);nativeSectionControls(box,page.existingKey,active.slice(7),content.presentation,library,changed,inspect);
+    } else if(isNative()&&!block){
+      fields.insertAdjacentHTML('beforeend','<p>Choose an existing section or add an authored section. The actual storefront remains unchanged until publication.</p>');
+    } else if (!block) {
       if (!page.id) field('Page address', page, 'slug', 100);
       field('Page title', content, 'title', 120);
       field('Page body', content, 'body', 8000, 'area');
+      if(page.template==='announcement'){
+        const p=content.presentation||={};for(const [key,label,values] of [['placement','Placement',['page','banner','modal']],['scope','Show on',['both','home','menu']],['audience','Audience',['public','customers','attendees']]]){const wrap=document.createElement('label');wrap.className='form-label';wrap.textContent=label;const select=document.createElement('select');select.className='form-select';select.setAttribute('aria-label',label);for(const v of values)select.add(new Option(v==='both'?'Home and Menu':v,v));select.value=p[key]||values[0];select.onchange=()=>{p[key]=select.value;changed();};wrap.append(select);fields.append(wrap);}field('Subtitle',p,'subtitle',180);field('Action label',p,'action',50);field('Action destination',p,'link',110);fields.insertAdjacentHTML('beforeend','<p class="small text-secondary">Customer and attendee announcements remain private; sending them through a verified customer channel requires separate delivery setup.</p>');
+      }
     } else {
-      if (block.type === 'canvas')
+      if (block.type === 'canvas'||block.overlay)
         inspectLayers(fields, block, device, innerLayer, changed, (id) => {
           innerLayer = id;
           inspect();
-        });
+        },library);
       if (block.secondary != null) field('Second column', block, 'secondary', 1600, 'area');
-      if (Array.isArray(block.items))
-        block.items.forEach((item, i) => field('Item ' + (i + 1), block.items, i, 240));
+      if (['list','schedule','features','steps','stats','pricing','hours','checklist','testimonials','contact-card','link-list','accordion','comparison','timeline'].includes(block.type)){
+        block.items||=[];block.items.forEach((item,i)=>field('Item '+(i+1),block.items,i,240));
+        const items=document.createElement('div');items.className='btn-list my-2';items.innerHTML='<button type="button" class="btn btn-sm" data-item-add>Add entry</button><button type="button" class="btn btn-sm" data-item-remove>Remove last entry</button>';fields.append(items);items.querySelector('[data-item-add]').disabled=block.items.length>=12;items.querySelector('[data-item-add]').onclick=()=>{block.items.push('New entry');changed();inspect();};items.querySelector('[data-item-remove]').disabled=!block.items.length;items.querySelector('[data-item-remove]').onclick=()=>{block.items.pop();changed();inspect();};
+      }
       field('Heading', block, 'heading', 120);
       field('Section text', block, 'body', 1600, 'area');
-      if (block.type === 'action') field('Button label', block, 'actionLabel', 50);
+      if (block.type === 'form') formControls(fields,block,changed);
+      if (block.type === 'action'){field('Button label',block,'actionLabel',50);field('Website destination',block,'link',110);}
+      if(block.type==='location')field('Public address',block,'address',240);
+      if(block.type==='countdown'){field('Expired message',block,'expiredText',120);const label=document.createElement('label');label.className='form-label';label.textContent='Countdown end (device time)';const input=document.createElement('input');input.type='datetime-local';input.className='form-control';if(block.deadline){const d=new Date(block.deadline);input.value=new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,16);}input.onchange=()=>{block.deadline=input.value?new Date(input.value).toISOString():'';changed();};label.append(input);fields.append(label);}
+      sectionDesignControls(fields,block,library,changed,inspect);
       if (['image', 'image-text'].includes(block.type)) {
         field('Alt text', block, 'alt', 200);
         const crop = document.createElement('details');
@@ -504,6 +533,8 @@ ${[
           changed();
         });
       }
+      fields.insertAdjacentHTML('beforeend',`<label class="form-check"><input type="checkbox" class="form-check-input" data-section-visible ${block.visible!==false?'checked':''}> Show section on published page</label>`);
+      q('[data-section-visible]').onchange=e=>{block.visible=e.target.checked;changed();};
       const padding = block.responsive?.[device]?.padding;
       fields.insertAdjacentHTML(
         'beforeend',
@@ -586,12 +617,12 @@ ${[
         };
       });
     }
-    fields.insertAdjacentHTML(
+    if(allowsSections())fields.insertAdjacentHTML(
       'beforeend',
       `<div class="input-group mt-3"><select class="form-select" aria-label="Section type">
-      ${['story', 'quote', 'image-text', 'divider', 'spacer'].map((t) => `<option>${t}</option>`).join('')}</select><button class="btn" data-add>Add section</button></div>`,
+      ${blockTypes.filter(t=>!['catalog','canvas','shape','comparison'].includes(t)).map((t) => `<option>${t}</option>`).join('')}</select><button class="btn" data-add>Add section</button></div>`,
     );
-    if (fixture && block) {
+    if (ownerWrites && block) {
       fields.insertAdjacentHTML(
         'beforeend',
         `<details class="mt-3"><summary>Save reusable section</summary>
@@ -619,7 +650,7 @@ ${[
         }
       };
     }
-    q('[data-add]').onclick = () => {
+    if(q('[data-add]'))q('[data-add]').onclick = () => {
       if (blocks().length >= 20)
         return session.report('A page can contain up to 20 sections.', true);
       const b = {
@@ -629,6 +660,8 @@ ${[
         body: '',
         visible: true,
       };
+      if(['list','schedule','features','steps','stats','pricing','hours','checklist','testimonials','contact-card','link-list','accordion','timeline'].includes(b.type))b.items=[];
+      if(b.type==='columns')b.secondary='';
       ((content.presentation ||= {}).blocks ||= []).push(b);
       active = b.id;
       changed();
@@ -636,11 +669,61 @@ ${[
     };
   }
   function show(record) {
-    if (fixture) {
+    if (ownerWrites) {
       q('[data-diff]').replaceChildren();
       q('[data-restore]').open = false;
     }
     page = { ...record };
+    const bar=q('[data-publications]');
+    bar.replaceChildren();
+    if(isNative()){
+      const schedule=document.createElement('details');schedule.innerHTML='<summary>Publication times</summary><label class="form-label">Publish at (optional)<input type="datetime-local" class="form-control"></label>';bar.append(schedule);
+      const publication=(label,action,revision)=>{const b=document.createElement('button');b.type='button';b.className='btn btn-sm me-1';b.textContent=label;b.onclick=async()=>{if(busy||session.dirty||diverged())return session.report('Save your draft before changing revisions.',true);const at=schedule.querySelector('input').value;const starts=action==='publish'&&at?new Date(at).toISOString():null;if(starts&&Date.parse(starts)<=Date.now())return session.report('Choose a future publication or clear the time.',true);if(!confirm(label+'? This changes website availability.'))return;busy=canvas.inert=true;try{await api.existing(page.existingKey,{action,revision,starts,version:page.version});await refresh(page.id);session.report(starts?'Publication scheduled':'Public version updated');}catch(e){session.report(e.message,true)}finally{busy=canvas.inert=false;if(canvas.isConnected)inspect();}};bar.append(b);};
+      if(page.draft_revision){publication('Publish saved revision','publish');for(const rev of new Set((page.existingHistory||[]).map(r=>r.revision)))if(rev!==page.live_revision)publication('Restore revision '+rev,'restore',rev);}
+      if(page.scheduled_from){const msg=document.createElement('p');msg.textContent='Scheduled '+new Date(page.scheduled_from).toLocaleString();bar.append(msg);}
+    }else if(page.id){
+      const schedule=document.createElement('details');
+      schedule.className='mb-2';
+      schedule.innerHTML='<summary>Publication times</summary><p>Optional · device time</p><label class="form-label">Publish at<input type="datetime-local" class="form-control"></label><label class="form-label">Hide at<input type="datetime-local" class="form-control"></label>';
+      bar.append(schedule);
+      if(page.scheduled_from&&Date.parse(page.scheduled_from)>Date.now()){
+        const pending=document.createElement('p');
+        pending.textContent='Scheduled r'+page.scheduled_revision+' · '+new Date(page.scheduled_from).toLocaleString();
+        bar.append(pending);
+      }
+      if(page.live_revision&&page.slug){
+        const link=document.createElement('a');
+        link.className='btn btn-sm mb-2';link.textContent='Open published page';
+        link.href='https://tpj-orders-api.business-c3f.workers.dev/pages/offers/'+encodeURIComponent(page.slug);
+        link.target='_blank';link.rel='noopener noreferrer';bar.append(link);
+      }
+      const action=(label,action,revision)=>{
+        const b=document.createElement('button');b.className='btn btn-sm me-1';b.textContent=label;
+        b.onclick=async()=>{
+          if(busy||session.dirty||diverged())return session.report('Save your draft before changing revisions.',true);
+          const [start,end]=schedule.querySelectorAll('input');
+          const starts=action==='publish'&&start.value?new Date(start.value).toISOString():null;
+          const ends=action==='publish'&&end.value?new Date(end.value).toISOString():null;
+          if(starts&&Date.parse(starts)<=Date.now())return session.report('Choose a future start or clear it to publish now.',true);
+          if(!confirm(label+(starts?' on '+new Date(starts).toLocaleString():' now')+(ends?' until '+new Date(ends).toLocaleString():'')+'? This changes website availability and replaces any pending schedule.'))return;
+          busy=canvas.inert=true;
+          try{await api('pages',{action,id:page.id,version:page.version,revision,starts,ends});await refresh(page.id)}
+          catch(e){session.report(e.message,true)}
+          finally{busy=canvas.inert=false;if(canvas.isConnected)inspect()}
+        };
+        bar.append(b);
+      };
+      if(page.template==='events'){
+        const event=document.createElement('button');
+        event.className='btn btn-sm';event.textContent='Event & ticket settings';
+        event.onclick=()=>eventEditor(api,page.id).catch(e=>session.report(e.message,true));
+        bar.append(event);
+      }
+      action('Publish saved revision','publish');
+      if(page.live_revision||page.scheduled_revision)action('Hide publication','hide');
+      for(const revision of new Set(publications.filter(r=>r.page_id===page.id&&r.revision&&r.revision!==page.live_revision).map(r=>r.revision)))
+        action('Restore revision '+revision,'restore',revision);
+    }
     history.length = future.length = 0;
     signature = undefined;
     const [primary, ...copies] = ed.Pages.getAll();
@@ -650,28 +733,31 @@ ${[
     }
     ed.UndoManager.clear();
     content = JSON.parse(record.content);
-    active = 'page';
+    active = isNative()?'native:'+Object.keys(nativePages[page.existingKey].sections)[0]:'page';
     session.dirty = false;
-    list.replaceChildren(
-      ...pages.map((p) => new Option(JSON.parse(p.content).title || p.slug, p.id)),
-    );
+    const originals=document.createElement('optgroup');originals.label='Existing website';for(const k of nativeKeys)originals.append(new Option(nativePages[k].label,'existing:'+k));
+    const authored=document.createElement('optgroup');authored.label='Created pages';for(const p of pages)authored.append(new Option(JSON.parse(p.content).title||p.slug,p.id));
+    list.replaceChildren(authored,originals);
     list.value = record.id || '';
     manager(q('[data-manager]'), pages, record.id, (id) => {
       list.value = id;
       list.onchange();
     });
-    if (fixture)
+    if (ownerWrites)
       q('[data-storefront]').onclick = async () => {
-        if (!editable() || diverged() || busy) return warn();
+        // Native proof reads only the structured design; unlike save/publish it cannot
+        // overwrite source or unmapped canvas changes. Always offer its read-only preview.
+        if (!editable() || busy || (!isNative() && diverged())) return warn();
         try {
-          await proof(canvas, api, { ...content, id: page.id, template: page.template });
+          if(isNative())await nativeProof(canvas,api,page.existingKey,nativeDesign(content),id=>{active='native:'+id;inspect();});
+          else await proof(canvas, api, { ...content, id: page.id, template: page.template });
         } catch (err) {
           session.report(err.message, true);
         }
       };
     paint();
     inspect();
-    if (fixture) q('[data-save]').disabled = !editable();
+    if (ownerWrites) q('[data-save]').disabled = !editable();
     session.report(editable() ? label() : label() + ' · Protected content · Partial preview');
   }
   ed.on('component:selected', (c) => {
@@ -718,12 +804,12 @@ ${[
       },
     };
   });
-  list.onchange = () => {
+  list.onchange = async () => {
     if (session.dirty && !confirm('Discard unsaved changes?')) {
       list.value = page.id || '';
       return;
     }
-    show(pages.find((p) => p.id === list.value));
+    const selected=list.value;list.disabled=true;try{if(selected.startsWith('existing:'))await refresh(selected);else{const record=pages.find(p=>p.id===selected);if(record)show(record);}}catch(err){list.value=page.id||'';session.report(err.message,true);}finally{list.disabled=false;}
   };
   function deviceChange(name) {
     if (!page) return;
@@ -739,8 +825,10 @@ ${[
     if (signature && diverged()) session.dirty = true;
   });
   async function refresh(id) {
+    if(id?.startsWith('existing:')){const k=id.slice(9);if(!nativeKeys.includes(k))throw Error('Unknown website page.');const data=await api.existing(k);if(canvas.isConnected)show(nativeRecord(k,data));return;}
     const result = await api('pages');
     if (!canvas.isConnected) return;
+    publications=result.history;
     pages = result.pages.filter((p) => !p.archived_at);
     const next = pages.find((p) => p.id === id);
     if (!next) throw Error('Page unavailable. Keep a recovery copy.');
@@ -754,7 +842,7 @@ ${[
       session.report(e.message, true);
     }
   };
-  if (fixture) {
+  if (ownerWrites) {
     q('[data-restore] input').onchange = async (event) => {
       const file = event.target.files[0];
       event.target.value = '';
@@ -842,10 +930,12 @@ ${[
         session.report('Invalid recovery file or different page. No changes applied.', true);
       }
     };
+    q('[data-inbox]').onclick=()=>websiteInbox(api);
+    q('[data-existing]').onclick=()=>{if(isNative()){list.focus();return;}list.value='existing:home';list.onchange();};
     q('[data-new]').onclick = () => {
       if (!session.dirty || confirm('Discard unsaved changes?'))
         show({
-          template: 'announcement',
+          template: session.newTemplate||'announcement',
           version: 0,
           draft_revision: 0,
           content: '{"title":"","body":""}',
@@ -868,6 +958,7 @@ ${[
       busy = true;
       canvas.inert = true;
       try {
+        if(isNative()){await api.existing(page.existingKey,{action:'save',version:page.version,design:nativeDesign(content)});await refresh(page.id);session.report('Draft saved · '+label());return;}
         if (page.id) {
           const latest = (await api('pages')).pages.find((p) => p.id === page.id);
           if (
@@ -887,7 +978,7 @@ ${[
           template: page.template,
         });
         await refresh(result.id);
-        session.report('Saved locally · ' + label());
+        session.report('Draft saved · ' + label());
       } catch (e) {
         session.report(e.message, true);
       } finally {
@@ -897,13 +988,14 @@ ${[
       }
     };
   }
-  if (pages.length) show(pages.find((p) => supported(p, JSON.parse(p.content))) || pages[0]);
-  else if (fixture) q('[data-new]').click();
+  if(session.newTemplate)q('[data-new]').click();
+  else if (pages.length) show(pages.find((p) => supported(p, JSON.parse(p.content))) || pages[0]);
+  else if (ownerWrites) q('[data-new]').click();
   else {
     host.textContent = 'No active pages.';
     session.report('No active pages.');
   }
-  function applyDesign(target, values, style) {
+  function applyDesign(target, values, style, uploads) {
     if (target !== page || busy || !editable() || diverged()) return warn();
     if (
       style &&
@@ -917,6 +1009,7 @@ ${[
     if (values) {
       const typography = (design.typography ||= { roles: {}, uploads: [] });
       Object.assign(typography.roles, structuredClone(values));
+      if(uploads)typography.uploads=uploads;
     }
     if (style) design.style = structuredClone(style);
     session.dirty = true;
@@ -931,6 +1024,7 @@ ${[
       const target = page;
       layoutPanel(container, {
         read: () => content.presentation?.style,
+        existing:isNative(),
         enabled: editable() && !busy,
         report: (...args) => session.report(...args),
         apply: (style) => applyDesign(target, null, style),
@@ -943,66 +1037,10 @@ ${[
         return;
       }
       const target = page;
-      const options = container.ownerDocument.createElement('div');
-      container.innerHTML = `<h3>Page typography</h3><label class="form-label">Text role<select class="form-select" data-role>${Object.entries(
-        roleTypes,
-      )
-        .map(([key, label]) => `<option value="${key}">${label}</option>`)
-        .join('')}</select></label>`;
-      container.append(options);
-      const role = container.querySelector('[data-role]');
-      function apply(values, style) {
-        applyDesign(target, values, style);
-      }
-      function controls() {
-        const k = role.value;
-        const r = content.presentation?.typography?.roles?.[k] || {
-          font: 'inherit',
-          size: k === 'headline' ? 36 : k === 'title' ? 24 : 16,
-          weight: ['headline', 'title'].includes(k) ? 700 : 400,
-          style: 'normal',
-          spacing: 0,
-          lineHeight: 1.3,
-          align: 'left',
-        };
-        const fonts = [...new Set(['inherit', 'Georgia', 'system', r.font])];
-        const labels = {
-          font: 'Typeface',
-          size: 'Font size',
-          weight: 'Weight',
-          style: 'Style',
-          spacing: 'Letter spacing',
-          lineHeight: 'Line height',
-          align: 'Alignment',
-        };
-        const choice = {
-          font: fonts,
-          weight: [100, 200, 300, 400, 500, 600, 700, 800, 900],
-          style: ['normal', 'italic'],
-          align: ['left', 'center', 'right', 'justify'],
-        };
-        const limits = { size: [10, 112, 1], spacing: [-3, 12, 0.1], lineHeight: [0.8, 2.5, 0.1] };
-        options.innerHTML = `<form><fieldset ${editable() ? '' : 'disabled'}><div class="row g-2">${Object.entries(
-          labels,
-        )
-          .map(
-            ([key, label]) =>
-              `<label class="col-6 form-label">${label}${choice[key] ? `<select class="form-select" name="${key}">${choice[key].map((v) => `<option ${r[key] === v ? 'selected' : ''}>${escape(v)}</option>`).join('')}</select>` : `<input class="form-control" name="${key}" type="number" value="${escape(r[key])}" min="${limits[key][0]}" max="${limits[key][1]}" step="${limits[key][2]}" required>`}</label>`,
-          )
-          .join(
-            '',
-          )}</div><button class="btn btn-primary btn-sm my-2">Apply typography</button></fieldset></form>`;
-        options.querySelector('form').onsubmit = (e) => {
-          e.preventDefault();
-          const data = Object.fromEntries(new FormData(e.target));
-          for (const n of ['size', 'weight', 'spacing', 'lineHeight']) data[n] = Number(data[n]);
-          apply({ [k]: data });
-        };
-      }
-      role.onchange = controls;
-      controls();
+      const {apply,controls}=roleEditor(container,()=>content.presentation,
+        (...args)=>applyDesign(target,...args),message=>session.report(message,true),editable,()=>page===target);
       const list = document.createElement('div');
-      if (fixture && editable()) {
+      if (ownerWrites && editable()) {
         const save = document.createElement('form');
         save.innerHTML =
           '<label class="form-label">Preset name<input class="form-control" name="name" required maxlength="70"></label><button class="btn btn-sm">Save typography preset</button>';
@@ -1013,7 +1051,7 @@ ${[
             !roles ||
             !Object.keys(roles).length ||
             !Object.keys(roles).every((k) => Object.hasOwn(roleTypes, k)) ||
-            !Object.values(roles).every((r) => ['Georgia', 'system', 'inherit'].includes(r.font))
+            !Object.values(roles).every((r) => ['Georgia', 'system', 'inherit',...families].includes(r.font))
           )
             return session.report(
               'Apply supported typography first. Custom fonts stay on this page.',
@@ -1056,7 +1094,7 @@ ${[
                   Object.entries(v.typography.roles).every(
                     ([k, r]) =>
                       Object.hasOwn(roleTypes, k) &&
-                      ['Georgia', 'system', 'inherit'].includes(r.font),
+                      ['Georgia', 'system', 'inherit',...families].includes(r.font),
                   )));
             b.className = 'btn btn-sm w-100 mb-2';
             b.disabled = !safe || !editable();
@@ -1096,7 +1134,7 @@ ${[
             supported(page, { title: 'Preview', presentation: { blocks: [block] } }) &&
             (!block.assetId || art.get(block.assetId));
           b.textContent = item.name + (allowed ? '' : ' · Unsupported or missing artwork');
-          b.disabled = !allowed;
+          b.disabled = !allowed||!allowsSections();
           b.onclick = () => {
             if (!editable() || busy || diverged()) return warn();
             if (blocks().length >= 20)
@@ -1148,8 +1186,9 @@ ${[
       let current = component;
       while (current && !current.getAttributes()['data-record']) current = current.parent();
       if (!current) return null;
+      if(current.getAttributes()['data-record'].startsWith('native:'))return {label:'Existing website section',tool:'Pages'};
       const block = blocks().find((b) => b.id === current.getAttributes()['data-record']);
-      if (block?.type === 'canvas')
+      if (block?.type === 'canvas'||block?.overlay)
         return { label: 'Artwork layer', tool: 'Pages', focus: '[data-inner-layer]' };
       if (type === 'image')
         return block
@@ -1183,7 +1222,8 @@ ${[
       const block = blocks().find((b) => b.id === active);
       history.push(last);
       future.length = 0;
-      if (block) (block.appearance ||= {}).align = value;
+      if(isNative()&&active.startsWith('native:'))((content.presentation.existingSections||={})[active.slice(7)]||={}).align=value;
+      else if (block) (block.appearance ||= {}).align = value;
       else (content.presentation ||= {}).align = value;
       session.dirty = true;
       paint();
@@ -1199,7 +1239,7 @@ ${[
       }
     },
     duplicate() {
-      if (!fixture || busy || !editable() || diverged() || !types.includes(page.template))
+      if (!ownerWrites || busy || !editable() || diverged() || !types.includes(page.template))
         return session.report('Only supported page drafts can be duplicated locally.', true);
       if (
         session.dirty &&
@@ -1227,7 +1267,7 @@ ${[
       }
     },
     start(record) {
-      if (!fixture || busy || diverged()) return warn();
+      if (!ownerWrites || busy || diverged()) return warn();
       if (session.dirty && !confirm('Replace this unsaved working draft?')) return false;
       show(record);
       session.dirty = true;
@@ -1235,6 +1275,7 @@ ${[
       return true;
     },
     append(sections) {
+      if(!allowsSections())return session.report('This functional or legal page cannot contain new sections.',true);
       if (!editable() || busy || diverged()) return warn();
       if (blocks().length + sections.length > 20)
         return session.report('Maximum 20 sections.', true);
@@ -1282,6 +1323,7 @@ ${[
     },
     create: () => q('[data-new]')?.click(),
     insert(row) {
+      if(!allowsSections()){session.report('This functional or legal page cannot contain new sections.',true);return true;}
       if (!editable() || diverged() || !/^(gallery-[1-9][0-9]*|[a-f0-9-]{36})$/.test(row.id))
         return false;
       if (blocks().length >= 20) return false;

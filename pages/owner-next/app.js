@@ -1,3 +1,5 @@
+import {ownerTools} from './owner-tools.js';
+import {production} from './production.js';
 import {publishAction,statusLine} from './publish.js';
 import {customers} from './customers.js';
 import { connectedRegister } from './connected-registers.js';
@@ -5,7 +7,7 @@ import { ownerOrigin } from './record-api.js';
 import {connectedReports} from './connected-reports.js';
 import {calendar} from './finance.js';
 
-import { fixture, samples, service, signIn, signOut, environment, state } from './record-api.js';
+import { ownerWrites, samples, service, signIn, signOut, environment, state } from './record-api.js';
 import { catalog } from './record-products.js';
 import { loadMedia } from './record-assets.js';
 let active,
@@ -75,6 +77,8 @@ const operationsNav = [
   ['users', 'customers', 'Customers', { customers: 'Customer directory', loyalty: 'Loyalty' }],
   ['clock', 'team', 'Team & Hours'],
   ['ticket', 'events', 'Events & Tickets'],
+  ['bell','communications','Communications'],
+  ['photo','announcements','Announcements'],
 ];
 const top = { home: 'Home', items: 'Commerce', website: 'Website', orders: 'Operations' };
 const names = {
@@ -204,8 +208,11 @@ async function render() {
   }
 
   route = location.hash.slice(1) || 'home';
+  if(route==='new-invoice')route='invoices';
+  if(['event-design','new-announcement'].includes(route))route='website';
+  if(route==='new-order')route='orders';
   if(route==='products')route='design-menu';
-  const connected=['items','categories','images'].includes(route)||(route==='design-menu'||/^design-custom-[a-z0-9:_-]+$/i.test(route));
+  const connected=['items','categories','images','modifiers','cake','inventory','seasonal-orders','menu','seasonal','new-product','website'].includes(route)||(route==='design-menu'||/^design-custom-[a-z0-9:_-]+$/i.test(route));
   const config = route.startsWith('settings-') && has(top, route.slice(9));
   area = config
     ? route.slice(9)
@@ -224,7 +231,7 @@ async function render() {
             ].includes(route) || route.startsWith('design-')
           ? 'items'
           : 'orders';
-  const editing = !config && (route==='design-menu'||/^design-custom-[a-z0-9:_-]+$/i.test(route));
+  const editing = !config && (route==='website'||route==='design-menu'||/^design-custom-[a-z0-9:_-]+$/i.test(route));
   const nav =
     !editing &&
     !config &&
@@ -251,11 +258,13 @@ async function render() {
     $('#alerts').onclick = () => connectedNotices(service());
   }
   if ($('#logout')) $('#logout').onclick = signOut;
-  const unavailable=()=>{main.innerHTML='<h1>'+escape(has(names,route)?names[route]:'Workspace')+'</h1>'+empty('This operation is unavailable on the current owner service.')+link('home','Back to Home','btn');};
+  const missing=()=>{main.innerHTML='<h1>Workspace not found</h1>'+empty('Check the workspace address or choose another product.')+link('home','Back to Home','btn');};
   const api=service();
   document.title=(has(names,route)?names[route]:'Owner workspace')+' · The Pastry Junkie';
   try{
     if(connectedRegister(main,route,api)){
+      if(['#new-invoice','#new-order'].includes(location.hash))main.querySelector('[data-new]').click();
+      if(route==='events')main.querySelector('h1').insertAdjacentHTML('afterend',link('event-design','New event page','btn btn-primary mb-3'));
       if(route==='payments'){
         const status=document.createElement('p');main.prepend(status);statusLine(status,api);
       }
@@ -263,6 +272,9 @@ async function render() {
     }
     if(route==='home'){main.innerHTML=home();mountHome(main,api);}
     else if(route==='customers')await customers(main,api);
+    else if(['risk','gift','disputes','discounts','communications','announcements'].includes(route))await ownerTools(main,api,route);
+    else if(route==='team')await production(main,api);
+    else if(route==='recipes')await recipes(main,api,(active=state()));
     else if(route==='reports')connectedReports(main,api);
     else if(route==='calendar'){
       main.innerHTML='<h1>Calendar &amp; Capacity</h1><section data-periods></section>';
@@ -270,17 +282,22 @@ async function render() {
     }
     else if(config)await settings(main,area,top[area],api);
     else if(connected){
-      const session=active=state();session.api=api;session.route=route;
+      const session=active=state();session.api=api;session.route=route;session.newTemplate=location.hash==='#event-design'?'events':location.hash==='#new-announcement'?'announcement':null;
       main.innerHTML='<div role="status" class="spinner-border"></div>';
       session.media=await loadMedia(api);
-      if(route!=='images')session.catalog=await catalog(session);
+      if(session.media.error)throw Error(session.media.error);
+      if(route==='website')session.pages=await api('pages');
+      if(['items','categories','new-product','menu','seasonal'].includes(route)||route.startsWith('design-'))session.catalog=await catalog(session);
       if(turn!==generation)return;
       main.replaceChildren();
       if(editing){
-        if(route!=='design-menu'&&!session.catalog.rows().some(p=>p.route===route)){unavailable();return;}
+        if(route.startsWith('design-custom-')&&!session.catalog.rows().some(p=>p.route===route)){missing();return;}
         studio(main,route,session);
-      }else {commerce(main,route,session);if(['items','categories'].includes(route))publishAction(main,api,'catalog');}
-    }else unavailable();
+      }else {await commerce(main,route,session);if(['items','categories'].includes(route)){
+          publishAction(main,api,'catalog');
+          main.insertAdjacentHTML('afterbegin','<p class="text-secondary">Owner catalog revisions are private. Manage menu &amp; availability separately for customer orders.</p>');
+        }}
+    }else missing();
   }catch(error){
     if(turn===generation){main.innerHTML='<div class="alert alert-danger" role="alert">'+escape(error.message)+'</div><button class="btn" id="retry">Retry</button>';$('#retry').onclick=render;}
   }

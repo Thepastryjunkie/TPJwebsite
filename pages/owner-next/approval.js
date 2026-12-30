@@ -4,7 +4,7 @@ const e=v=>escape(v??'');
  const money=n=>typeof n==='number'?'$'+(n/100).toFixed(2):'Not set';
  function cents(v){const s=String(v).trim();if(!/^\d+(\.\d{1,2})?$/.test(s))throw Error('Enter dollar amounts with at most two decimal places.');const [a,b='']=s.split('.');const n=Number(a)*100+Number(b.padEnd(2,'0'));if(!Number.isSafeInteger(n))throw Error('Amount is too large.');return n;}
 
-export function approval(root,order,settings,data,businessConfig,api,reload,alive){
+export function approval(root,order,settings,data,businessConfig,api,reload,alive,loadStock){
  const q=s=>root.querySelector(s);
  const business=businessConfig;
  const cake=order.source==='cake_builder',offers=data.offers.filter(x=>!x.change),active=offers.find(o=>o.status!=='CLOSED'),o=active||offers[0];
@@ -14,13 +14,13 @@ export function approval(root,order,settings,data,businessConfig,api,reload,aliv
  if(!active&&!offers.some(x=>x.intents.some(i=>i.paid_cents>0))&&!['cancelled','declined','completed'].includes(order.status)){
    if(!sourceTerms)throw Error('Order terms unavailable.');
    if(settings.paymentsEnabled&&settings.locationVerified&&settings.webhookConfigured&&settings.lastWebhook){
-    html+='<form data-issue><h4>Review quote and issue agreement</h4><label>Approved amount BEFORE any rush fee<br><input name="base" type="number" step="0.01" min="0.01" required value="'+(typeof order.estimatedTotalCents==='number'?(order.estimatedTotalCents/100).toFixed(2):'')+'"></label>'+
+    html+='<form class="card card-body" data-issue><h4 class="card-title">Review quote and issue agreement</h4><label>Approved amount BEFORE any rush fee<br><input name="base" type="number" step="0.01" min="0.01" required value="'+(typeof order.estimatedTotalCents==='number'?(order.estimatedTotalCents/100).toFixed(2):'')+'"></label>'+
      '<label>Approved fulfillment date<br><input name="date" type="date" required value="'+e(order.fulfillmentDate)+'"></label> <div class="tpj-time-field"><label for="approvalTime">Central time</label>'+window.TPJOrderTime.field('approvalTime',order.details?.order?.fulfillment?.time||order.details?.fulfillment?.time||'12:00')+'</div>'+
      (cake?'<p><label><input name="rush" type="checkbox"> Rush order</label></p><label>Rush fee in dollars<br><input name="rushFee" type="number" step="0.01" min="0" value="0" required></label><p class="muted">The proposed rush fee is listed separately and counted once. Set any approved amount, including $0 to waive it. Orders accepted seven days or fewer before fulfillment require full payment of the final approved total.</p>':'<input name="rushFee" type="hidden" value="0">')+
      '<label>Your name as business signer<br><input name="businessSigner" placeholder="Business signer" required minlength="2" maxlength="150"></label><label><input name="businessConsent" type="checkbox" required> I adopt this name as my electronic signature and authorize this agreement.</label><p data-plan></p><label>Final approved design/order notes<br><textarea name="description" maxlength="10000" placeholder="Document any approved details that differ from the original inquiry."></textarea></label>'+
           '<p><label><input name="reviewed" type="checkbox" required> I confirm the final charges, fulfillment details and product disclosures are correct and ready to send.</label></p><button class="primary" type="submit">Accept inquiry and send agreement</button></form>';
 
-   }else html+='<p class="alert alert-warning">Issuing an approval requires enabled payments, a verified production location and a signed webhook.</p>';
+   }else html+='<p class="alert alert-warning">Issuing an approval requires enabled payments, a verified Square location and a signed webhook.</p>';
  }
  if(o){
    html+='<h4>Agreement · '+e(o.status)+'</h4><p>'+money(o.totalCents)+' total · '+money(o.initialCents)+' initial · '+e(o.fulfillmentDate)+' '+e(window.TPJOrderTime.format(o.fulfillmentTime))+' Central</p><p>Approval expires '+e(o.expiresAt)+(o.balanceDueDate?' · Balance due '+e(o.balanceDueDate):'')+'</p>';
@@ -80,6 +80,22 @@ export function approval(root,order,settings,data,businessConfig,api,reload,aliv
    const issue=q('[data-issue]');
    if(issue){
     const quoteUI=window.TPJOwnerQuote.mount(issue,order,business);
+    let manualStock=[];
+    if(cake&&settings.environment==='production'){
+      issue.querySelector('button[type="submit"]').insertAdjacentHTML('beforebegin',`<label class="form-label">Inventory recipe mapping<select class="form-select" name="builderRecipeMode"><option value="whole">Whole configuration recipe</option><option value="components">Individual component recipes</option><option value="order">Order-specific stock assignment</option></select></label><div data-manual-stock hidden class="card card-body mb-3"><p class="text-secondary">Enter total quantities required for this entire order, in the listed inventory units. Leave unused records blank.</p><button type="button" class="btn btn-outline-secondary" data-load-stock>Load inventory</button><p data-stock-status role="status"></p><input type="search" class="form-control mb-2" data-stock-search placeholder="Find inventory by name" aria-label="Find inventory"><div data-stock-lines></div></div><label class="form-check"><input class="form-check-input" type="checkbox" name="unchangedDesign"><span data-mapping-confirm>I verified the original Cake Builder design is unchanged and the selected recipes cover this order.</span></label>`);
+      const panel=issue.querySelector('[data-manual-stock]'),mode=issue.elements.builderRecipeMode,confirm=issue.elements.unchangedDesign;
+      mode.addEventListener('change',()=>{panel.hidden=mode.value!=='order';panel.querySelectorAll('input,button').forEach(el=>el.disabled=panel.hidden);confirm.checked=false;confirm.required=mode.value==='order';issue.querySelector('[data-mapping-confirm]').textContent=mode.value==='order'?'I confirm these quantities cover the complete approved order.':'I verified the original Cake Builder design is unchanged and the selected recipes cover this order.';});
+      panel.querySelector('[data-load-stock]').onclick=async event=>{
+        const button=event.currentTarget,status=panel.querySelector('[data-stock-status]');button.disabled=true;status.textContent='Loading inventory…';
+        try{const result=await loadStock();if(!alive())return;manualStock=result.stock;confirm.checked=false;pending=null;
+          panel.querySelector('[data-stock-lines]').innerHTML=manualStock.map((r,i)=>`<label class="form-label mb-2" data-stock-row="${i}">${e(r.name)} (${e(r.unit)}) · ${e(r.stockType||r.kind)}<input class="form-control" type="number" min="0" max="1000000" step="${r.unit==='Count'?1:0.001}" name="manualStock${i}" placeholder="0"></label>`).join('');
+          panel.querySelectorAll('input').forEach(el=>el.disabled=panel.hidden);
+          status.textContent=manualStock.length?`${manualStock.length} inventory records loaded.`:'No inventory records available. Create stock in Inventory first.';
+        }catch(error){status.textContent=error.message;}finally{button.disabled=false;}
+      };
+      panel.querySelector('[data-stock-search]').oninput=event=>{const search=event.target.value.toLowerCase();panel.querySelectorAll('[data-stock-row]').forEach(el=>{const r=manualStock[Number(el.dataset.stockRow)];el.hidden=!`${r.name} ${r.unit} ${r.stockType||r.kind}`.toLowerCase().includes(search);});};
+      panel.addEventListener('input',event=>{if(event.target.name?.startsWith('manualStock'))confirm.checked=false;});
+    }
     let pending=null;const plan=q('[data-plan]');
     const preview=()=>{pending=null;quoteUI.sync();try{
      const base=cents(issue.elements.base.value),fee=cents(issue.elements.rushFee.value),total=base+fee;
@@ -91,7 +107,7 @@ export function approval(root,order,settings,data,businessConfig,api,reload,aliv
     }catch{plan.textContent='Enter the final amounts and fulfillment date.';}};
     issue.oninput=preview;issue.onchange=preview;preview();
     issue.onsubmit=event=>{event.preventDefault();if(!issue.reportValidity())return;busy(issue.querySelector('button[type="submit"]'),async()=>{
-     if(!pending){const fee=cents(issue.elements.rushFee.value);pending={quote:quoteUI.read(),operationKey:crypto.randomUUID(),businessSigner:issue.elements.businessSigner.value,businessConsent:issue.elements.businessConsent.checked,version:order.version,totalCents:cents(issue.elements.base.value)+fee,rushFeeCents:fee,rushOrder:cake&&issue.elements.rush.checked,fulfillmentDate:issue.elements.date.value,fulfillmentTime:window.TPJOrderTime.parse(issue.elements.time.value),approvedDescription:issue.elements.description.value,priceConfirmed:issue.elements.reviewed.checked,terms:{version:window.TPJOrderTerms.version,...sourceTerms}};}
+     if(!pending){const fee=cents(issue.elements.rushFee.value);pending={quote:quoteUI.read(),confirmBuilderInventory:issue.elements.unchangedDesign?.checked===true,builderRecipeMode:issue.elements.builderRecipeMode?.value??'whole',...(issue.elements.builderRecipeMode?.value==='order'?{orderInventory:readManualInventory(manualStock,issue.elements)}:{}),operationKey:crypto.randomUUID(),businessSigner:issue.elements.businessSigner.value,businessConsent:issue.elements.businessConsent.checked,version:order.version,totalCents:cents(issue.elements.base.value)+fee,rushFeeCents:fee,rushOrder:cake&&issue.elements.rush.checked,fulfillmentDate:issue.elements.date.value,fulfillmentTime:window.TPJOrderTime.parse(issue.elements.time.value),approvedDescription:issue.elements.description.value,priceConfirmed:issue.elements.reviewed.checked,terms:{version:window.TPJOrderTerms.version,...sourceTerms}};}
      await api('/api/admin/workflow/requests/'+encodeURIComponent(order.id)+'/issue',{method:'POST',body:pending});
     });};
    }
@@ -105,4 +121,16 @@ export function approval(root,order,settings,data,businessConfig,api,reload,aliv
     root.querySelectorAll('[data-use]').forEach(form=>{let body=null;form.oninput=()=>{body=null;};form.onsubmit=event=>{event.preventDefault();if(form.reportValidity())busy(form.querySelector('button'),()=>{if(!body)body={operationKey:crypto.randomUUID(),amountCents:cents(form.elements.amount.value),reference:form.elements.reference.value};return api('/api/admin/workflow/credits/'+encodeURIComponent(form.dataset.use)+'/use',{method:'POST',body});});};});
    }
 
+}
+export function readManualInventory(stock,elements){
+ const lines=[];
+ for(const [i,r] of stock.entries()){
+   const raw=String(elements['manualStock'+i]?.value??'').trim();if(!raw)continue;
+   if(!/^\d+(?:\.\d{1,3})?$/.test(raw))throw Error('Enter quantities with at most three decimal places.');
+   const [whole,fraction='']=raw.split('.'),quantityMilli=Number(whole)*1000+Number(fraction.padEnd(3,'0'));
+   if(!Number.isSafeInteger(quantityMilli)||quantityMilli>1000000000||(r.unit==='Count'&&quantityMilli%1000))throw Error('Enter valid quantities using the listed units.');
+   if(quantityMilli)lines.push({id:r.id,quantityMilli});
+ }
+ if(!lines.length||lines.length>100)throw Error('Assign between 1 and 100 inventory records before issuing the agreement.');
+ return lines;
 }

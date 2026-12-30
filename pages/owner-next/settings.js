@@ -1,4 +1,5 @@
 import {publishAction,statusLine} from './publish.js';
+import {download,signOut} from './record-api.js';
 import { table, $, escape, icon, panel, toast, link } from './ui.js';
 const sections = {
   home: [
@@ -66,12 +67,23 @@ export async function settings(main, area, title,api) {
     }).catch(()=>box.textContent='Notification history unavailable.');
     return;
   }
+  const localSave=(group,key,value)=>{let v={};try{v=JSON.parse(localStorage.getItem(prefix+group))||{};}catch{}v[key]=value;localStorage.setItem(prefix+group,JSON.stringify(v));};
+  if(name==='My account'){
+    root.innerHTML+='<p>Display preferences on this browser. This does not change the owner access key or customer-facing identity.</p><form><label class="form-label">Dashboard display name<input class="form-control" name="display" maxlength="60" required value="'+escape(preference(name,'Display name','Baker'))+'"></label><button class="btn btn-primary">Save preference</button><output role="status" class="d-block"></output></form>';
+    const f=root.querySelector('form');f.onsubmit=e=>{e.preventDefault();const v=f.elements.display.value.trim();if(!v)return;localSave(name,'Display name',v);f.querySelector('output').textContent='Saved on this browser.';};return;
+  }
+  if(name==='Brand identity'){root.innerHTML+='<p>Use your existing brand artwork and style controls. Saved website and product design revisions are separate.</p><div class="btn-list">'+link('images','Image Library','btn btn-outline-primary')+' '+link('website','Website Studio','btn btn-outline-primary')+' '+link('design-menu','Product Studio','btn btn-outline-primary')+'</div>';return;}
+  if(name==='Security & access'){root.innerHTML+='<p>The dashboard uses the established owner key. A 15-minute inactivity timeout locks the session. Keys are not stored in browser preferences or included in recovery copies.</p><button class="btn btn-outline-danger" type="button">Sign out now</button>';root.querySelector('button').onclick=signOut;return;}
+  if(name==='Data & backups'){root.innerHTML+='<p>Download a recovery copy of the saved business configuration. It is not a complete database or media backup and contains no owner access key.</p><button class="btn btn-primary" type="button">Download saved configuration</button><output role="status" class="d-block"></output>';root.querySelector('button').onclick=async()=>{try{const data=await api('config');download({version:data.version,config:data.config});root.querySelector('output').textContent='Configuration recovery copy created.';}catch(e){root.querySelector('output').textContent=e.message;}};return;}
+  if(['Website preferences','Search appearance','Publishing'].includes(name)){root.innerHTML+='<p>Manage page navigation, search appearance and draft/publication history in Website Studio. Optional analytics and recorded traffic are in Reports.</p><div class="btn-list">'+link('website','Website Studio','btn btn-outline-primary')+' '+link('reports','Reports','btn btn-outline-primary')+'</div>';return;}
+  if(name==='Orders'||name==='Calendar & Capacity'){root.innerHTML+='<p>Manage the existing order workflow and capacity rules. Saved accepted agreements are protected.</p><div class="btn-list">'+link('orders','Orders','btn btn-outline-primary')+' '+link('calendar','Calendar & Capacity','btn btn-outline-primary')+'</div>';if(name==='Orders')publishAction(root,api,'settings');return;}
   if(['Business information','My account','Menu & ordering','Cake Builder','Pricing & tax'].includes(name)){
     const b=config.settings;
     root.innerHTML+=table(['Setting','Saved value'],[['Business',b.businessName],['Support',b.supportEmail],['Phone',b.phone],['Ordering',b.acceptShop?'Enabled in settings':'Disabled in settings'],['Cake inquiries',b.acceptCake?'Enabled in settings':'Disabled in settings'],['Menu lead hours',b.shopLeadHours],['Default tax',Number.isFinite(b.defaultTaxBps)?b.defaultTaxBps/100+'%':null]].map(([k,v])=>[k,escape(v??'Unavailable')]));
   }else if(name==='Dashboard preferences'){
-    root.innerHTML+='<label class="form-check"><input class="form-check-input" type="checkbox"> Reduce motion on this browser</label>';
-    const control=root.querySelector('input');
+    root.innerHTML+='<label class="form-check"><input class="form-check-input" data-motion type="checkbox"> Reduce motion on this browser</label><label class="form-check"><input class="form-check-input" data-compact type="checkbox"> Compact tables on this browser</label><p class="small text-secondary">These preferences are saved on this device.</p>';
+    const compact=root.querySelector('[data-compact]');compact.checked=preference(name,'Compact tables',false);compact.onchange=()=>{localSave(name,'Compact tables',compact.checked);document.body.classList.toggle('compact',compact.checked)};
+    const control=root.querySelector('[data-motion]');
     control.checked=localStorage.getItem('tpj.next.motion')==='off';
     control.onchange=()=>{localStorage.setItem('tpj.next.motion',control.checked?'off':'on');document.body.classList.toggle('still',control.checked)};
     return;

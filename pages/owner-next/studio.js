@@ -4,7 +4,7 @@ import { media, products } from './commerce.js';
 import { pageStudio } from './record-pages.js';
 import { assetPicker, loadMedia } from './record-assets.js';
 import { catalogActions } from './record-products.js';
-import { fixture, environment, signOut, download } from './record-api.js';
+import { ownerWrites, environment, signOut, download } from './record-api.js';
 import { designBrowser } from './compositions.js';
 import { canvasTools } from './canvas-tools.js';
 let editor;
@@ -83,7 +83,7 @@ function menu(product, session) {
       return `<div class="dropdown"><button class="btn btn-sm btn-ghost-light" data-bs-toggle="dropdown">${label}</button>
    <div class="dropdown-menu">${(session && label === 'File'
      ? [
-         ...(fixture ? [product ? 'Save catalog' : 'Save draft', 'Recovery copy'] : []),
+         ...(ownerWrites ? [product ? 'Save catalog' : 'Save draft', 'Recovery copy'] : []),
          'Export canvas',
          ...(!product ? ['Duplicate page'] : []),
        ]
@@ -93,7 +93,7 @@ function menu(product, session) {
        (name) =>
          (!product || name !== 'Duplicate page') &&
          (session || !['Page Manager', 'Page settings'].includes(name)) &&
-         (!session || fixture || !['New page', 'Duplicate page'].includes(name)),
+         (!session || ownerWrites || !['New page', 'Duplicate page'].includes(name)),
      )
      .map(
        (name) =>
@@ -144,7 +144,7 @@ export function studio(main, id, session) {
   if (!p) tools.unshift(['folders', 'Pages']);
   if (p) tools.unshift(['shopping-bag', 'Menu styles']);
   main.innerHTML = `<div class="studio"><header>${link(p ? 'items' : 'home', p?'← Products':'← Home')}<strong>${p ? 'Product' : 'Website'} Studio</strong>
- <small class="ms-auto">${session ? 'Preview only · changes will not be saved' : 'Unavailable'}</small>${p?'':link('settings-website', 'Settings')}
+ <small class="ms-auto">${session ? 'Save changes before leaving' : 'Unavailable'}</small>${p?'':link('settings-website', 'Settings')}
  <nav class="d-flex flex-wrap" aria-label="Studio menu">${session ? '<button class="btn btn-sm btn-ghost-light" id="logout">Sign out</button>' : ''}${menu(p, session)}</nav></header>
  <div class="toolbar">
  ${[
@@ -167,7 +167,7 @@ export function studio(main, id, session) {
    .map(([glyph, cmd]) => action(glyph, cmd, `data-command="${cmd}"`))
    .join('')}</div>
  <div data-quick aria-label="Selection controls"></div>
- ${session && fixture ? '<button class="btn btn-primary btn-sm" data-commit>' + (model ? 'Save catalog' : 'Save draft') + '</button>' : ''}</div>
+ ${session && ownerWrites ? '<button class="btn btn-primary btn-sm" data-commit>' + (model ? 'Save catalog' : 'Save draft') + '</button>' : ''}</div>
  <div class="work"><aside id="layer-tree" hidden><div class="d-flex align-items-center justify-content-between"><h3 class="mb-0 me-auto">Layers</h3>${action('chevron-down', 'Collapse layers', 'data-fold')}${action('pin', 'Float layers', 'data-layer-float')}${action('x', 'Unpin layers', 'id="unpin-layers"')}</div><div data-tree-body></div></aside><div id="canvas"></div><section id="studio-tools" hidden></section>
  <div id="dock">${tools.map(([glyph, name]) => action(glyph, name, 'data-tool="' + name + '"')).join('')}</div></div></div>`;
   editor = grapesjs.init({
@@ -193,7 +193,7 @@ export function studio(main, id, session) {
     components: session?.pages
       ? []
       : `<section style="text-align:center;background:#fff7f0;color:#522b23;padding:36px 12px;font-family:Georgia">
-  <img width="180" style="max-width:100%" src="${escape(p ? p.photos[0] || media[12] : media[12])}" alt="${escape(title)}">
+  <img width="180" style="max-width:100%" src="${escape(p?.photos?.[0] || '/images/brand/TPJMascotCupcakeCake.png')}" alt="${escape(title)}">
   <h1 style="font-size:34px">${escape(title)}</h1><p>${p ? escape(p.category) + ' · $' + p.price.toFixed(2) : 'Small batches from The Pastry Junkie'}</p></section>`,
   });
   const ed = editor;
@@ -250,6 +250,7 @@ export function studio(main, id, session) {
     ])
       part.set('name', name);
     const textStyle = (el, style, base) => {
+      if(style.family)window.TPJLoadTypeface(ed.Canvas.getDocument(),style.family).catch(()=>session.report('Font preview unavailable.',true));
       el.addStyle({
         'font-family': style.family || 'inherit',
         'font-size': (style.size || base) + 'px',
@@ -520,7 +521,7 @@ export function studio(main, id, session) {
       });
     if (tool === 'Layers') layers(ed, options);
     library(ed, tool, options, button);
-    if ((!session || fixture) && ['Sections', 'Design templates', 'Elements'].includes(tool))
+    if ((!session || ownerWrites) && ['Sections', 'Design templates', 'Elements'].includes(tool))
       designBrowser(options, tool, pages, ed, open);
     if (pages && ['Sections', 'Design templates'].includes(tool)) {
       const saved = document.createElement('section');

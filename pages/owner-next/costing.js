@@ -129,16 +129,35 @@ export async function revisions(main, api, r, edit) {
   try {
     const { history } = await api('recipeHistory:' + r.id);
     if(!Array.isArray(history)||history.some(h=>!Array.isArray(h?.recipe?.lines)))throw Error('Incomplete recipe revision. Keep the current version and restart the dashboard before retrying.');
-    body.innerHTML =
-      history
-        .map(
-          ({ recipe, stock, policy, savedAt, version }, i) =>
-            `<details class="border-top py-2"><summary>${escape(recipe.name)} · v${version} · ${savedAt ? new Date(savedAt).toLocaleString() : 'Earlier version'}</summary><p>${recipe.yieldCount} units · ${policy ? cash(policy.rateCents) + '/hour · ' + policy.marginBps / 100 + '% target' : 'Prior costs unavailable'}</p>${summary(recipe, new Map((Array.isArray(stock)?stock:[]).map((s) => [s.id, s])), policy)}<button data-load="${i}" class="btn btn-outline-primary mt-2">Open as a new revision</button></details>`,
-        )
-        .join('') || 'No historical snapshot yet. Save the recipe to start recording revisions.';
+    let page = 0;
+    const pageSize = 10;
+    const paint = () => {
+      const start = page * pageSize;
+      const items = history.slice(start, start + pageSize);
+      body.innerHTML =
+        items
+          .map(({ recipe, stock, policy, savedAt, version }, i) =>
+            `<details class="border-top py-2"><summary>${escape(recipe.name)} · v${version} · ${savedAt ? new Date(savedAt).toLocaleString() : 'Earlier version'}</summary><p>${recipe.yieldCount} units · ${policy ? cash(policy.rateCents) + '/hour · ' + policy.marginBps / 100 + '% target' : 'Prior costs unavailable'}</p>${summary(recipe, new Map((Array.isArray(stock)?stock:[]).map((s) => [s.id, s])), policy)}<button data-load="${start + i}" class="btn btn-outline-primary mt-2">Open as a new revision</button></details>`,
+          )
+          .join('') +
+        (history.length
+          ? `<div class="d-flex gap-2 align-items-center mt-3"><button type="button" class="btn btn-outline-secondary" data-revision-prev ${page === 0 ? 'disabled' : ''}>Previous</button><span class="text-secondary ms-auto">Revisions ${start + 1}–${Math.min(start + pageSize, history.length)} of ${history.length}</span><button type="button" class="btn btn-outline-secondary" data-revision-next ${start + pageSize >= history.length ? 'disabled' : ''}>Next</button></div>`
+          : 'No historical snapshot yet. Save the recipe to start recording revisions.');
+    };
+    paint();
     body.onclick = (e) => {
-      const item = history[e.target.dataset.load];
-      if (item) {
+      if (e.target.dataset.revisionPrev !== undefined) {
+        page = Math.max(0, page - 1);
+        paint();
+        return;
+      }
+      if (e.target.dataset.revisionNext !== undefined) {
+        if ((page + 1) * pageSize < history.length) page++;
+        paint();
+        return;
+      }
+      const item = history[Number(e.target.dataset.load)];
+      if (e.target.dataset.load !== undefined && item) {
         dlg.close();
         edit({ ...item.recipe, archived: r.archived });
       }

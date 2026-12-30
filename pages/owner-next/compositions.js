@@ -1,5 +1,6 @@
 import library from './designs.js';
 import { escape, toast } from './ui.js';
+import {TPJ77_SHADOWS} from './creative-presets.js';
 export const artSource = (key) => (Object.hasOwn(library.art, key) ? library.art[key][0] : '');
 export function fresh(section) {
   const block = structuredClone(section),
@@ -59,6 +60,8 @@ export function canvasLayer(e, device, art) {
     width: p.w + '%',
     height: p.h + '%',
     'box-sizing': 'border-box',
+    padding:pixel(e.padding),
+    'box-shadow':TPJ77_SHADOWS[e.shadow]||'none',
     overflow: 'hidden',
     display: e.hidden || override.hidden ? 'none' : 'flex',
     'align-items': 'center',
@@ -71,11 +74,12 @@ export function canvasLayer(e, device, art) {
     color: e.color,
     'font-size': pixel(override.fontSize ?? e.size),
     'font-weight': String(e.weight || 400),
-    'font-family': e.font || 'inherit',
+    'font-family': e.font==='system'?'system-ui':e.font || 'inherit',
     'font-style': e.italic ? 'italic' : 'normal',
-    'line-height': String(e.lineHeight || 1.1),
-    'letter-spacing': pixel(e.spacing),
-    'text-decoration': e.underline ? 'underline' : e.strike ? 'line-through' : 'none',
+    'line-height': String((e.lineHeight ?? 110)/100),
+    'text-transform': e.transform||'none',
+    'letter-spacing': ((e.spacing??0)/10)+'px',
+    'text-decoration': [e.underline?'underline':'',e.strike?'line-through':''].filter(Boolean).join(' ')||'none',
     'border-radius':
       e.shape === 'ellipse'
         ? '50%'
@@ -120,6 +124,8 @@ export function canvasLayer(e, device, art) {
               height: '100%',
               'object-fit': e.fit || 'contain',
               'object-position': (e.focalX ?? 50) + '% ' + (e.focalY ?? 50) + '%',
+              'transform-origin':(e.focalX??50)+'% '+(e.focalY??50)+'%',
+              transform:'scale('+((e.zoom??100)/100)+')',
             },
           },
         ]

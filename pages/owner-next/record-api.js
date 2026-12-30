@@ -1,5 +1,22 @@
+const endpoints = {
+  orders:'business/orders',cashReport:'site/owner-cash-report', ownerCatalog:'site/catalog',
+  presets: 'site/studio-library',
+  pages: 'site/pages',
+  media: 'site/media',
+  config: 'business/config',
+  sales: 'site/menu-sales',
+  campaigns: 'site/menu-campaigns',
+  modifiers: 'site/modifiers',
+  cake: 'site/cake-builder', notifications:'notifications',
+  builderAdmin:'site/cake-builder',
+  seasonalOrders:'business/orders?source=seasonal',
+  stock: 'site/inventory?view=mapping',
+   production:'site/production-time',labor:'site/labor',recipes: 'site/inventory', recipeLibrary:'site/owner-recipe-library', commerceMeta:'site/owner-commerce-meta', directCosts:'site/direct-costs?group=product', recordedCosts:'site/direct-costs?group=order', salesReport:'site/overview?section=verified-sales',
+};
+
 import {ornament} from './brand.js';
-export const fixture=false,samples=false,environment='Owner dashboard';
+export let ownerWrites=false;
+export const samples=false,environment='Owner dashboard';
 export const ownerOrigin='https://www.thepastryjunkie.com';
 const endpoint='https://tpj-orders-api.business-c3f.workers.dev/api/admin/';
 let connection=null,timer,epoch=0,last=0;
@@ -33,17 +50,38 @@ export function records(key){
    if([401,403].includes(r.status)){if(connection===request)signOut();throw Error('Access denied. Check the private admin key.');}
    const result=await r.json();
    if(generation!==epoch)throw Error('Session ended.');
-   if(path==='notifications'&&r.ok&&Array.isArray(result.notifications))return result;
+   if((path==='notifications'||path.startsWith('notifications?'))&&r.ok&&Array.isArray(result.notifications))return result;
    if(!r.ok||result.ok!==true)throw Error(result.error||result.message||'Owner data unavailable.');
    return result;
  }
- async function request(name,body){
-   if(body!==undefined)throw Error('Saving this record is unavailable.');
-   if(name==='notifications')return call('notifications');
-   if(name==='config')return call('business/config');
-   if(name==='orders')return call('business/orders');
-   if(name==='media')return {assets:[],organizationEnabled:false,uploadEnabled:false,repositoryOnly:true};
-   throw Error('This service is unavailable on the connected Worker.');
+ async function request(name,input){
+    const history=request.connected&&!input&&/^recipeHistory:[a-f0-9-]{36}$/.test(name);
+    if (!history&&!Object.hasOwn(endpoints, name)) throw Error('Unknown record type');
+    if (
+      input !== undefined &&
+      !(
+        input &&
+        (name==='ownerCatalog'&&Number.isSafeInteger(input.version)&&Number.isSafeInteger(input.baseVersion)&&(input.config||input.restore||input.publishPrices===true||input.publishCatalog===true)||name === 'config' && Number.isSafeInteger(input.version) && input.config ||
+          (name==='production'&&['start','pause','resume','passive','stop','cost'].includes(input.action)) ||
+          (name==='labor'&&['member','shift'].includes(input.action)) ||
+          (name === 'sales' && ['create','edit','close','archive','restore'].includes(input.action)) ||
+          (name === 'campaigns' && ['save','publish','close','archive','restore'].includes(input.action)) ||
+          (name === 'recipeLibrary' && Number.isSafeInteger(input.version) && Array.isArray(input.recipes)) ||
+          (name === 'commerceMeta' && Number.isSafeInteger(input.version) && Array.isArray(input.folders)) ||
+          (name === 'modifiers' && Number.isSafeInteger(input.version) && Array.isArray(input.groups)) ||
+          (name === 'builderAdmin' && ['save','publish','publish-product','duplicate-product','restore','classifications'].includes(input.action)) ||
+          (name === 'recipes' && ['recipe','ingredient','track-item','count','usage','waste','refund-review','cancel-review','paid-plan-review','supplier-history'].includes(input.action)) ||
+          (name === 'presets' &&
+            input.action === 'save' &&
+            ['section', 'style'].includes(input.kind)) ||
+          (name === 'media' && ['upload', 'organize','archive','restore'].includes(input.action)) ||
+          (name === 'pages' && ['save','create','preview','publish','hide','archive','restore'].includes(input.action)))
+      )
+    )
+      throw Error('Invalid record operation');
+
+    const path=history?'site/owner-recipe-library?recipe='+name.split(':')[1]:endpoints[name];
+    return call(path,input,input===undefined?'GET':['ownerCatalog','config','modifiers','recipeLibrary','commerceMeta'].includes(name)?'PUT':'POST');
  }
  // Only the established owner endpoints can receive the in-memory credential.
  request.business=async(path,{method='GET',body}={})=>{
@@ -57,17 +95,78 @@ export function records(key){
    if(method==='POST'&&body&&write.test(route))return call(route,body,method);
    throw Error('Unsupported owner action.');
  };
- request.connected=true;
- request.canCreate=false;
- request.register=path=>{
-   const url=new URL(path,endpoint);
-   if(!path.startsWith('business/orders?')||url.href!==endpoint+path||url.hash||
-      [...url.searchParams.keys()].some(k=>!['q','offset','view','attention','archive','from','to'].includes(k)||url.searchParams.getAll(k).length!==1)||
-      !/^\d{1,7}$/.test(url.searchParams.get('offset')||'0')||(url.searchParams.get('q')||'').length>120)
-     throw Error('Invalid register query.');
-   return call(path);
+ request.existing=(key,body)=>{
+   if(!/^[a-z-]+$/.test(key))throw Error('Invalid website page');
+   return call('site/existing-page-design/'+key,body);
  };
- request.operation=(action,id,body)=>{
+ request.connected=true;
+ request.connect=async()=>{
+   const capabilities=await call('site/capabilities');
+   if(capabilities.version!==1)throw Error('Owner service version mismatch. Check the Worker release.');
+   request.canCreate=ownerWrites=true;
+ };
+ request.register=path=>{
+    const url=new URL(path,endpoint);
+    const allowed = {
+      'business/orders': ['q','offset','view','attention','archive','from','to','source'], 'business/transactions':['q','offset','kind'],
+      'site/invoices':['q','offset'], 'site/contracts':['q','offset'], 'site/standalone-labels':[],
+      'site/contracts/independent':['q','offset'], 'site/contracts/templates':['q','offset'],
+      'site/overview':['q','offset','section'], 'site/loyalty':['q','offset','view'], 'site/pages':[]
+    };
+    const name=url.pathname.slice('/api/admin/'.length);
+    if(url.href!==endpoint+path || !url.pathname.startsWith('/api/admin/') || url.hash || !Object.hasOwn(allowed,name) ||
+      [...url.searchParams.keys()].some(k=>!allowed[name].includes(k)||url.searchParams.getAll(k).length!==1) ||
+      (name==='site/overview'&&url.searchParams.get('section')!=='customers') ||
+      (name==='site/loyalty'&&!['members','rewards'].includes(url.searchParams.get('view'))) ||
+      (url.searchParams.has('kind')&&!['payment','refund'].includes(url.searchParams.get('kind'))) ||
+      (url.searchParams.get('q')||'').length>120 || !/^\d{1,7}$/.test(url.searchParams.get('offset')||'0')) throw Error('Invalid register request.');
+    return call(path);
+ };
+ request.original=async id=>{
+    if(!/^[a-f0-9-]{36}$/.test(id))throw Error('Invalid image.');
+    const data=await call('site/media?original='+id);
+    if (
+      !data.ok ||
+      !/^image\/(png|jpeg|webp)$/.test(data.contentType) ||
+      typeof data.base64 !== 'string' ||
+      data.base64.length > 7000000 ||
+      !/^[a-z0-9+/]+=*$/i.test(data.base64)
+    )
+      throw Error('Invalid original.');
+    return 'data:' + data.contentType + ';base64,' + data.base64;
+  };
+
+ request.operation=(action,id='',body)=>{
+   if(!['notes','correction','stage','manage','packet'].includes(action)){
+    const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+    const routes = new Map([
+      ['admission',['site/tickets/check-in',uuid.test(id)&&body?.eventId===id]],
+      ['event',['site/events/'+id,uuid.test(id)&&(!body||Array.isArray(body.tickets))]],
+      ['inquiry',['site/inquiries',uuid.test(id)&&body?.operationKey===id]],
+      ['reward',['site/loyalty',uuid.test(id)&&body?.id===id&&['convertPoints','voidReward'].includes(body.action)]],
+      ['previewDiscount',['site/invoices/drafts',uuid.test(id)&&body?.id===id&&body.action==='preview-discount']],
+      ['member',['site/loyalty',body?.action==='saveMember'&&id===body.email]],
+      ['productionPlan',['site/production-plan'+(body?'':'?from='+id.split('/')[0]+'&to='+id.split('/')[1]),body?uuid.test(id)&&body.id===id&&['create','update','archive'].includes(body.action):/^\d{4}-\d\d-\d\d\/\d{4}-\d\d-\d\d$/.test(id)]],
+      ['capacity',['site/bakery-capacity',body&&['set','edit','remove'].includes(body.action)]],
+      ['contract',['site/contracts/independent'+(body?'':'?id='+id),uuid.test(id)&&(!body||body.id===id&&['save','issue','archive','restore','cancel','download','manual_email'].includes(body.action))]],
+      ['template',['site/contracts/templates'+(body?'':'?id='+id),uuid.test(id)&&(!body||body.id===id)]],
+      ['gift',['site/gift-designs',body?uuid.test(id)&&body.id===id&&(!body.action||body.action==='publish'):id==='0']],
+      ['risk',['site/risk'+(body?'':'?view=blocks&offset='+id),/^\d{1,7}$/.test(id)&&(!body||['add','remove'].includes(body.action))]],
+      ['disputes',['site/disputes'+(body?'':'?offset='+id),/^\d{1,7}$/.test(id)&&(!body||body.action==='evidence-note')]],
+      ['customer', ['site/overview?section=customer&email='+encodeURIComponent(id), !body && !!id]],
+      ['note', ['site/customer-notes', body?.action==='add' && body.email===id]],
+      ['draft', ['site/invoices/drafts'+(body?'':'?id='+id), uuid.test(id)&&(!body||body.id===id&&!body.action)]],
+      ['invoiceStock',['site/invoices/inventory'+(body?'':'?invoiceId='+id),uuid.test(id)&&(!body||body.invoiceId===id&&['confirm','correct','restore','retry'].includes(body.action))]],
+      ['invoice', ['site/invoices/issued'+(body?'':'?id='+id), uuid.test(id)&&(!body||body.id===id&&['issue','cash','refund','cancel','delivery'].includes(body.action))]],
+      ['catalog', ['site/invoices/catalog', !body||Number.isSafeInteger(body.version)&&!!body.configuration]],
+      ['calendar', ['site/overview?section=calendar&from='+id.split('/')[0]+'&to='+id.split('/')[1]+'&detail=1',!body&&/^\d{4}-\d\d-\d\d\/\d{4}-\d\d-\d\d$/.test(id)]],
+      ['cash', ['business/independent-cash'+(body?'':'?id='+id), uuid.test(id)&&(!body||body.action==='receive'&&body.operationKey===id||body.action==='refund'&&body.receiptId===id)]],
+      ['labels', ['site/standalone-labels'+(id?'?id='+id:''), (!id&&!body)||(/^LABEL-/.test(id)&&uuid.test(id.slice(6)))]],
+    ]);
+    const [path,valid,method]=routes.get(action)||[];
+    if(!valid) throw Error('Invalid owner operation.');
+    return call(path,body,method);
+   }
    if(typeof id!=='string'||!/^TPJ-[a-zA-Z0-9-]+$/.test(id))throw Error('Invalid order.');
    const base='business/orders/'+id+'/';
    if(action==='packet'&&!body)return call(base+'packet');
@@ -95,29 +194,39 @@ export function records(key){
  }
  request.directory=()=>allOrders({view:'records'});
  request.summary=async()=>{
-   const [rows,attention]=await Promise.all([allOrders({view:'orders'}),allOrders({attention:'1'})]);
-   const start=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-   const until=new Date(Date.parse(start)+604800000).toISOString().slice(0,10);
-   const days=new Map();
-   for(const row of rows){
-     if(row.fulfillmentDate>=start&&row.fulfillmentDate<until&&row.stage!=='fulfilled')
-       days.set(row.fulfillmentDate,(days.get(row.fulfillmentDate)||0)+1);
-   }
-   return {calendar:{bookings:Array.from(days,([date,count])=>({date,count})),events:[]},orders:{active:rows.filter(r=>!r.isTest&&!['fulfilled','canceled'].includes(r.stage)).length},
-     operations:{activity:rows.map(r=>({reference:r.reference,action:r.stage,area:r.isTest?'Test':'Order'}))},
+   const start=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Chicago'}).format(new Date());
+   const until=new Date(Date.parse(start)+6*86400000).toISOString().slice(0,10);
+   const [orders,alerts,inventory,sales,previous,ops,calendar,traffic]=await Promise.all([
+     allOrders({view:'orders'}),allOrders({attention:'1'}),request('recipes').catch(()=>null),
+     request('salesReport').catch(()=>null),call('site/overview?section=home-sales-comparison').catch(()=>null),
+     call('site/overview?section=home-operations').catch(()=>null),request.calendar(start,until).catch(()=>null),
+     request.traffic().catch(()=>null)
+   ]);
+   const rows=orders.filter(o=>!o.isTest),attention=alerts.filter(o=>!o.isTest);
+   return {home:{...sales,volumeThrough:ops?.volumeThrough,volume:ops?.volume},previous,inventory,calendar,traffic,
+     orders:{active:rows.filter(r=>!['fulfilled','canceled'].includes(r.stage)).length},operations:ops,
      attention:{total:attention.length,counts:{inquiry:attention.filter(r=>r.attentionReasons?.includes('New inquiry')).length,
        payment:attention.filter(r=>r.status==='payment_review').length,cancellation:attention.filter(r=>r.attentionReasons?.includes('Cancellation requested')).length,
        notification:attention.filter(r=>r.attentionReasons?.includes('Customer email failed')).length}}};
  };
- request.calendar=async(from,to)=>{
-   const [state,orders]=await Promise.all([request('config'),allOrders({from,to,archive:'not_archived'})]);
-   const daily={};
-   for(let d=from;d<=to;d=new Date(Date.parse(d)+86400000).toISOString().slice(0,10)){
-     const blocked={allDay:state.config.blockedDates.includes(d),windows:(state.config.dateRules||[]).find(r=>r.date===d)?.windows||[]};
-     daily[d]={blocked,conflicts:[],events:[],bookings:orders.filter(o=>o.fulfillmentDate===d&&o.stage!=='canceled').map(o=>({reference:o.reference||o.id,time:o.stage})),rules:[]};
-   }
-   return {daily,events:[],bookings:Object.entries(daily).filter(([,v])=>v.bookings.length).map(([date,v])=>({date,count:v.bookings.length}))};
- };
+ request.traffic=()=>call('site/overview?section=home-traffic');
+ request.setTraffic=(version,enabled)=>call('site/traffic-settings',{version,enabled,acknowledged:true});
+ request.websiteMessages=(destination,offset)=>call('site/website-messages?'+new URLSearchParams({destination,offset}));
+ request.reviewMessage=(id,reviewed)=>call('site/website-messages',{id,reviewed});
+ request.salesBreakdown=({from,to,group,source,rank='top',offset=0,weekStart=1,compare='',paging={}})=>call('site/overview?'+new URLSearchParams({section:'verified-sales',from,to,group,source,rank,offset,weekStart,compare,...Object.fromEntries(Object.entries(paging).map(([k,v])=>[k+'Offset',v]))}));
+ request.reportClassify=body=>call('site/reports/classify',body);
+ request.laborPeriod=(from,through)=>call('site/labor?'+new URLSearchParams({from,through}));
+ request.directResults=filters=>call('site/direct-costs?'+new URLSearchParams(filters));
+ request.notifications=filters=>call('notifications?'+new URLSearchParams(filters));
+ request.riskRecords=filters=>call('site/risk?'+new URLSearchParams(filters));
+ request.riskChange=body=>call('site/risk',body);
+ request.disputeRecords=filters=>call('site/disputes?'+new URLSearchParams(filters));
+ request.disputeChange=body=>call('site/disputes',body);
+ request.giftApprovals=body=>call('site/gift-discount-approvals',body);
+ request.loyaltyView=filters=>call('site/loyalty?'+new URLSearchParams(filters));
+ request.loyaltyAction=body=>call('site/loyalty',body);
+ request.reportReconcile=body=>call('site/reports/reconcile',body);
+ request.calendar=(from,to)=>request.operation('calendar',from+'/'+to);
  return request;
 }
 export function signIn(host, resume) {
@@ -153,6 +262,7 @@ export function signIn(host, resume) {
     try {
       const api = records(key);
       await api('config');
+      await api.connect();
       if (!host.isConnected) return;
       connection = api;last=Date.now();touch();
       if(!location.hash)history.replaceState(null, '', '#home');

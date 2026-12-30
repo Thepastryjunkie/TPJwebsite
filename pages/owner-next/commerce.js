@@ -1,5 +1,5 @@
 import { catalogActions } from './record-products.js';
-import { fixture } from './record-api.js';
+import { ownerWrites } from './record-api.js';
 import { managedImages } from './media-management.js';
 import { offerManagement } from './offer-management.js';
 import { info, mediaTools, mediaCards } from './media-tools.js';
@@ -256,7 +256,7 @@ function promotionDetails(product) {
 
 function gallery(rows, mode, collection = products, library, sort={key:'',dir:1}) {
   const edit = (p) =>
-    `<div class="btn-list"><button data-edit-item="${collection.indexOf(p)}" class="btn btn-ghost-primary btn-sm">Product details</button>${p.key ? '' : link(p.route || 'design-' + collection.indexOf(p), 'Studio', 'btn btn-sm btn-outline-primary')}</div>`;
+    `<div class="btn-list"><button data-edit-item="${collection.indexOf(p)}" class="btn btn-ghost-primary btn-sm">Product details</button>${p.key||p.kind ? '' : link(p.route || 'design-' + collection.indexOf(p), 'Studio', 'btn btn-sm btn-outline-primary')}</div>`;
   if (mode === 'table') return productTable(
     rows,
     collection,
@@ -276,8 +276,10 @@ function gallery(rows, mode, collection = products, library, sort={key:'',dir:1}
 export function commerce(main, id, session) {
   const library = session?.media,
     model = session?.catalog;
-  const collection = model ? model.rows() : products;
+  const collection = model ? model.crossChannelRows() : products;
   function edit(p) {
+    if(p.kind==='builder'){location.hash='cake';return;}
+    if(p.kind==='sale'||p.kind==='campaign')return offerManagement(main,session.api,p.kind==='campaign',()=>window.dispatchEvent(new Event('hashchange')),p.offerId);
     const reopen = () => window.dispatchEvent(new Event('hashchange'));
     if (p.key) {
       const modal = panel('Variant price', '<div id="catalog-form"></div>', true);
@@ -298,6 +300,15 @@ export function commerce(main, id, session) {
     scrollTo(0, 0);
     form.querySelector('input')?.focus({preventScroll:true});
   }
+  if(id==='cake')return cakeAdministration(main,session.api);
+  if(id==='modifiers')return modifierAdministration(main,session.api);
+  if(id==='inventory')return connectedInventory(main,session.api);
+  if(id==='seasonal-orders')return seasonalOrders(main,session.api);
+  if(model && id==='new-product'){
+    main.innerHTML=link('items','← Products','btn btn-sm mb-2')+'<h1>Create Product</h1><div class="card card-body"><div id="catalog-form"></div></div>';
+    model.choose(model.create());model.manageProduct($('#catalog-form'));
+    catalogActions($('#catalog-form').parentElement,model,()=>{location.hash='items';});return true;
+  }
   if (session && ['images', 'media-review'].includes(id)) {
     if(id==='images')managedImages(main,library,media,session.api);else images(main, library);
     return true;
@@ -305,8 +316,8 @@ export function commerce(main, id, session) {
   if (session && ['categories', 'modifiers', 'stock-review'].includes(id)) {
     const category = id === 'categories',
       stock = id === 'stock-review';
-    main.innerHTML = `<div class="d-flex gap-2 align-items-center mb-3"><h1 class="me-auto">${category ? 'Categories' : stock ? 'Inventory' : 'Modifiers'}</h1>${category&&fixture?'<button class="btn btn-primary" id="new-category">Create category</button>':''}</div><div id="register"></div>`;
-    if(category && fixture)$('#new-category').onclick=()=>{
+    main.innerHTML = `<div class="d-flex gap-2 align-items-center mb-3"><h1 class="me-auto">${category ? 'Categories' : stock ? 'Inventory' : 'Modifiers'}</h1>${category&&ownerWrites?'<button class="btn btn-primary" id="new-category">Create category</button>':''}</div><div id="register"></div>`;
+    if(category && ownerWrites)$('#new-category').onclick=()=>{
       const modal=panel('Create category',`<form id="category-new"><label class="form-label">Category name<input name="name" class="form-control" maxlength="100" required></label><label class="form-label">Category type<select name="kind" class="form-select"><option value="main">Main category</option><option value="sub">Subcategory</option></select></label><label class="form-label" data-parent hidden>Parent category<select name="parent" class="form-select"><option value="">Choose parent</option>${model.categories().map(([k,v])=>`<option value="${escape(k)}">${escape(v)}</option>`).join('')}</select></label><output role="alert" class="text-danger"></output><button class="btn btn-primary">Save category</button></form>`,true);
       const form=$('#category-new');form.elements.kind.onchange=()=>{const sub=form.elements.kind.value==='sub';form.querySelector('[data-parent]').hidden=!sub;form.elements.parent.required=sub;};form.onsubmit=async e=>{e.preventDefault();if(!form.reportValidity())return;form.inert=true;try{const id=model.createCategory(form.elements.name.value);if(form.elements.kind.value==='sub')model.setCategoryParent(id,form.elements.parent.value);await model.save();modal.hide();window.dispatchEvent(new Event('hashchange'));}catch(err){form.querySelector('output').textContent=err.message;}finally{form.inert=false;}};
     };
@@ -321,7 +332,7 @@ export function commerce(main, id, session) {
           ],
           rows.map((r) => [
             escape(r.name),
-            ...(category?[model.categoryArchived(r.id)?'Archived':model.categoryParent(r.id)?'Subcategory · '+escape(new Map(model.categories()).get(model.categoryParent(r.id))||'Parent unavailable'):'Main category',associatedProducts(collection.filter(p=>p.categoryId===r.id))]:[]),
+            ...(category?[model.categoryArchived(r.id)?'Archived':model.categoryHidden(r.id)?'Hidden':model.categoryParent(r.id)?'Subcategory · '+escape(new Map(model.categories()).get(model.categoryParent(r.id))||'Parent unavailable'):'Main category',associatedProducts(collection.filter(p=>p.categoryId===r.id&&p.status!=='Archived'))]:[]),
             category
               ? `<button data-cat="${escape(r.id)}" class="btn btn-ghost-primary btn-sm">Edit category</button>`
               : escape(stock ? r.unit : (r.items?.length ?? 'Unavailable')),
@@ -351,9 +362,9 @@ export function commerce(main, id, session) {
         });
     return true;
   }
-  if (id==='items') {
-    main.innerHTML = `<div class="d-flex justify-content-between mb-3"><h1>Products</h1>${model && !fixture ? '' : link('new-product', '+ Add product', 'btn btn-primary')}</div>
-   <div class="nav nav-tabs mb-3">${[
+  if (['items','menu','seasonal'].includes(id)) {
+    main.innerHTML = `<div class="d-flex justify-content-between mb-3"><h1>Products</h1>${model && !ownerWrites ? '' : link('new-product', '+ Add product', 'btn btn-primary')}</div>
+   <div class="nav nav-tabs mb-2" aria-label="Catalog workspaces">${[['items','Item Library'],['images','Image Library'],['modifiers','Modifiers'],['categories','Categories'],['discounts','Discounts']].map(([key,label])=>link(key,label,'nav-link '+(key==='items'?'active':''))).join('')}</div><div class="nav nav-tabs mb-3">${[
      ['items', 'All products'],
      ['menu', 'Sale Items'],
      ['seasonal', 'Seasonal'],
@@ -369,7 +380,7 @@ export function commerce(main, id, session) {
       $('#register').before(warning);
     }
 
-    if(model&&fixture&&['menu','seasonal'].includes(id)){
+    if(model&&ownerWrites&&['menu','seasonal'].includes(id)){
       const button=document.createElement('button');button.className='btn btn-outline-primary mb-3';button.textContent=id==='seasonal'?'Manage seasonal campaigns':'Manage sale offers';$('#register').before(button);button.onclick=()=>offerManagement(main,session.api,id==='seasonal',()=>window.dispatchEvent(new Event('hashchange')));
     }
     if (model && id === 'items') {
@@ -389,7 +400,7 @@ export function commerce(main, id, session) {
                   entries.map(({ key, label, cents }, i) => [
                     escape(label),
                     '$' + (cents / 100).toFixed(2),
-                    fixture
+                    ownerWrites
                       ? `<button class="btn btn-sm" data-edit-price="${i}">Edit shared price</button>`
                       : 'Read only',
                   ]),

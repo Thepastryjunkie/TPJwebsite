@@ -1,6 +1,6 @@
 import { mediaRows } from './media-rows.js';
 import { escape, toast } from './ui.js';
-import { fixture } from './record-api.js';
+import { ownerWrites } from './record-api.js';
 import { art } from './catalog-art.js';
 import { artworkUpload, folderName, repositoryArtwork } from './shared-artwork.js';
 
@@ -40,7 +40,7 @@ export async function loadMedia(api) {
     const tags = new Map(
       library.assets.map((a) => [a.id, a.organization || preferences.get(a.id) || {}]),
     );
-    const canOrganize = fixture && library.organizationEnabled === true;
+    const canOrganize = ownerWrites && library.organizationEnabled === true;
     const writable = api.canCreate && library.uploadEnabled === true;
     return {
       rows,
@@ -199,7 +199,7 @@ export function assetGrid(host, library, choose, action = 'Use artwork', uploadF
       const insert = document.createElement('button');
       insert.type = 'button';
       insert.className = 'btn btn-sm btn-primary mt-2';
-      const stored = fixture && r.stored && r.preview;
+      const stored = ownerWrites && r.stored && r.preview;
       insert.textContent = r.src || stored ? action : 'Original unavailable';
       insert.disabled = true;
       insert.onclick = () => choose(stored ? { ...r, src: '/media/' + r.id } : r);

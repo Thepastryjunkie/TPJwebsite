@@ -2,14 +2,7 @@ import { $, escape, link, table, empty, stats } from './ui.js';
 import { download } from './record-api.js';
 const money = (c) => (c == null ? 'Unavailable' : '$' + (c / 100).toFixed(2));
 const option = (v, label) => `<option value="${escape(v)}">${escape(label)}</option>`;
-export async function recipes(main, api, privateStage, session) {
-  if (privateStage) {
-    main.innerHTML =
-      '<h1>Recipe Manager</h1>' +
-      empty('Recipe details are unavailable in Owner service.') +
-      link('stock-review', 'View stock mappings', 'btn');
-    return;
-  }
+export async function recipes(main, api, session) {
   main.innerHTML = '<div class="spinner-border" role="status" aria-label="Loading recipes"></div>';
   let data;
   try {
@@ -245,10 +238,10 @@ export async function recipes(main, api, privateStage, session) {
       if (result && form.reportValidity()) download(result);
       else alert.textContent = 'Complete the recipe first.';
     };
-    if(api?.local===false)form.querySelector('button.btn-primary').disabled=true;
+    if(!api?.canCreate)form.querySelector('button.btn-primary').disabled=true;
     form.onsubmit = async (e) => {
       e.preventDefault();
-      if(api?.local===false)return;
+      if(!api?.canCreate)return;
       const body = compute();
       if (!body || locked || !targets.has(body.id)) {
         alert.textContent =

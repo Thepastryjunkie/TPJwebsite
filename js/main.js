@@ -108,8 +108,13 @@ window.TPJCart = (() => {
     let timer;
     let memory;
     let memoryOnly = false;
-    function save(items) {
+    function save(items, closeReason = 'emptied') {
+        let prior=memory;
+        try { if(!memoryOnly) prior=JSON.parse(localStorage.getItem(key)); } catch {}
+        const tracking=window.TPJTraffic;
         const record = { status: "Draft Cart", items, expiresAt: Date.now() + lifetime };
+        if(tracking?.enabled && items.length){record.analyticsId=prior?.expiresAt>Date.now()&&typeof prior.analyticsId==='string'?prior.analyticsId:tracking.id();tracking.cart('cart',record.analyticsId);}
+        else if(tracking?.enabled&&!items.length&&prior?.analyticsId&&prior.expiresAt>Date.now()&&closeReason!=='expired')tracking.cart(closeReason,prior.analyticsId);
         memory = record;
         try {
             if (items.length) localStorage.setItem(key, JSON.stringify(record));
@@ -129,7 +134,7 @@ window.TPJCart = (() => {
         catch { /* Fall back to this tab. */ }
         if (!Array.isArray(record?.items) || !record.items.length) return [];
         if (!Number.isFinite(record.expiresAt)) save(record.items);
-        else if (record.expiresAt <= Date.now()) { save([]); return []; }
+        else if (record.expiresAt <= Date.now()) { save([],'expired'); return []; }
         else schedule(record);
         return record.items;
     }

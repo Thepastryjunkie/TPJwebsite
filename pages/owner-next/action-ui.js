@@ -17,6 +17,7 @@ export function controls(root){
   },true);
 }
 export function connection(status){
+ if(status.environment==='sandbox')return 'Square sandbox · Live payments are off';
  const live=status.environment==='production';
  return live?'Production · Payments '+(status.paymentsEnabled?'enabled':'disabled')+' · Location '+(status.locationVerified?'verified':'unverified')+' · Webhook '+(status.webhookConfigured&&status.lastWebhook?'verified':'unverified'):'Production payment connection unavailable.';
 }

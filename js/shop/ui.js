@@ -50,14 +50,15 @@ let editing = null;
 let returnFocus = null;
 let requestKey = null;
 let requestBody = null;
+const cards=window.TPJShopCards.create(document,{catalog:C,model:M,availability,apiBase:API,collection:()=>new URLSearchParams(location.search).get('collection'),now:()=>now(),openProduct:(...a)=>openProduct(...a),openCustomProduct:(...a)=>openCustomProduct(...a)});
 
 
 /* =====================================================
    SAVED CART
 ===================================================== */
 
-function persist() {
-    window.TPJCart.save(cart);
+function persist(closeReason) {
+    window.TPJCart.save(cart,closeReason);
     requestKey = null;
     requestBody = null;
 
@@ -124,110 +125,8 @@ const now = () =>
         Date.now() + clockOffset
     );
 
-function isCardAvailable(category, flavor) {
-    if (category === "half") {
-        return (
-            M.enabled(
-                availability,
-                "category:cakes"
-            ) &&
-            M.enabled(
-                availability,
-                "product:cakes:half"
-            )
-        );
-    }
-
-    if (category === "chocolate") {
-        return (
-            M.enabled(
-                availability,
-                "category:chocolate"
-            ) &&
-            M.enabled(
-                availability,
-                "treat:" + flavor
-            )
-        );
-    }
-
-    return M.available(
-        category,
-        flavor,
-        availability
-    );
-}
-
-function refreshCards() {
-    renderOwnerMenu();
-    for(const [id,category]of Object.entries(C.categories)){const original=window.TPJShopCatalog.categories[id];if(category.name!==original.name){const heading=document.getElementById(category.section)?.querySelector('h2');if(heading)heading.textContent=category.name;}}
-    if(C.chocolate.name!==window.TPJShopCatalog.chocolate.name){const heading=document.getElementById('chocolateTreats')?.querySelector('h2');if(heading)heading.textContent=C.chocolate.name;}
-    $$("[data-shop-category]").forEach(card => {
-        const category=card.dataset.shopCategory,flavor=card.dataset.shopFlavor;
-        card.style.display=(C.removed||[]).some(k=>k==='product:'+category+':'+flavor||k==='flavor:'+flavor||k==='treat:'+flavor)?'none':'';
-        const price=category==='half'?C.half.prices[2]:category==='chocolate'?C.chocolate.treats[flavor]?.price:C.categories[category]?.prices[category==='cakes'?2:1];
-        const priceNode=card.querySelector('.shop-card-price');if(priceNode&&typeof price==='number')priceNode.textContent=M.money(price);
-        const copyNode=card.querySelector('.shop-card-copy');if(copyNode)copyNode.textContent=productDescription(category,flavor);
-        const titleNode=card.querySelector('h3');if(titleNode)titleNode.textContent=displayName(category,flavor);
-        const available = isCardAvailable(
-            card.dataset.shopCategory,
-            card.dataset.shopFlavor
-        );
-
-        card.classList.toggle(
-            "shop-is-unavailable",
-            !available
-        );
-
-        const button = $(
-            ".shop-select",
-            card
-        );
-
-        if (button) {
-            button.disabled = !available;
-
-button.innerHTML = available
-    ? shoppingBagIcon()
-    : '<span aria-hidden="true">—</span>';
-
-button.setAttribute(
-    "aria-label",
-
-    available
-        ? "Choose options for " + displayName(
-            card.dataset.shopCategory,
-            card.dataset.shopFlavor
-        )
-        : displayName(
-            card.dataset.shopCategory,
-            card.dataset.shopFlavor
-        ) + " — Unavailable"
-);
-
-button.title = available
-    ? "Choose options"
-    : "Unavailable";
-        }
-
-        const entry = $(
-            "[data-shop-entry]",
-            card
-        );
-
-        if (entry) {
-            entry.setAttribute(
-                "aria-disabled",
-                String(!available)
-            );
-
-            entry.tabIndex = available
-                ? 0
-                : -1;
-        }
-    });
-}
-
+function isCardAvailable(category,flavor){return cards.isCardAvailable(category,flavor);}
+function refreshCards(){cards.set(C,M,availability);cards.refresh();document.dispatchEvent(new Event("tpj-content-rendered"));}
 
 /* =====================================================
    SHARED PRODUCT / CART DIALOG
@@ -248,6 +147,7 @@ dialog.setAttribute(
 document.body.append(dialog);
 
 function openDialog(title, content) {
+    window.TPJProductDesign.clear(dialog);
         dialog.classList.remove(
     "shop-product-dialog",
     "tpj-tray-dialog",
@@ -309,10 +209,13 @@ function safeQuote(item) {
     }
 }
 
+function presentationFor(category,flavor){return cards.presentationFor(category,flavor);}
+function presentationImage(path){return cards.presentationImage(path);}
 function imageFor(category, flavor) {
+    const override=presentationFor(category,flavor).image;if(override)return presentationImage(override);
     const card = $(
         `[data-shop-category="${category}"][data-shop-flavor="${flavor}"]`
-    );
+    ) || $(`[data-catalog-key="product:${category}:${flavor}"]`);
 
     const image = $(
         "img",
@@ -320,28 +223,10 @@ function imageFor(category, flavor) {
             document.createElement("div")
     );
 
-    return image?.getAttribute("src") ||
-        null;
+    return image?.getAttribute("src") || C.newCakeAssets?.[category==='half'?'half':flavor] || null;
 }
 
-function displayName(category, flavor) {
-    if (category === "half") {
-        return C.half.name;
-    }
-
-    if (category === "cakes") {
-        return M.cakeName(flavor);
-    }
-
-    if (category === "chocolate") {
-        return C.chocolate.treats[
-            flavor
-        ]?.name;
-    }
-
-    return C.flavors[flavor];
-}
-
+function displayName(category,flavor){return cards.displayName(category,flavor);}
 function radioOptions(
     name,
     entries,
@@ -428,6 +313,7 @@ function openProduct(
             two: ""
         };
 
+    if(category==='half'){config.flavor=item?.halfId||flavor||'half';if(config.flavor!=='half')config.halfId=config.flavor;else delete config.halfId;}
     editing = item?.id || null;
 
     if (
@@ -462,224 +348,8 @@ function openProduct(
 /* =====================================================
    PRODUCT PANEL CONTENT
 ===================================================== */
-const SHOP_COPY = {
-    cupcakes: {
-        cookies: [
-            "Oreo-packed, creamy, chocolatey goodness.",
-            "A jumbo vanilla cookies-and-cream cupcake loaded with Oreo flavor, finished with cookies-and-cream frosting, Oreo crumbs, chocolate drizzle, and cookie pieces."
-        ],
-        strawberry: [
-            "Sweet strawberry flavor with an irresistible crunch.",
-            "A jumbo strawberry-inspired cupcake layered with sweet strawberry flavor, creamy frosting, strawberry sauce, and our signature strawberry crunch coating."
-        ],
-        biscoff: [
-            "Warm spiced cookie butter in every bite.",
-            "A jumbo cookie-butter cupcake finished with creamy Biscoff frosting, cookie butter drizzle, crushed Biscoff cookies, and plenty of caramelized cookie crunch."
-        ],
-        chocolate: [
-            "Rich chocolate stacked on even more chocolate.",
-            "A jumbo chocolate cupcake loaded with rich chocolate flavor, finished with chocolate frosting, silky chocolate drizzle, brownie pieces, and chocolate crumbs."
-        ],
-        snickers: [
-            "Chocolate, caramel, peanuts, and pure indulgence.",
-            "A jumbo chocolate cupcake loaded with caramel, chocolate, and peanut flavor, topped with creamy frosting, caramel and chocolate drizzle, chopped peanuts, and Snickers pieces."
-        ],
-        banana: [
-            "Creamy banana pudding meets jumbo cupcake.",
-            "A jumbo vanilla-banana cupcake inspired by classic banana pudding, topped with creamy pudding-style frosting, vanilla wafer crumbs, banana pudding, and vanilla wafer pieces."
-        ],
-        redvelvet: [
-            "Velvety cocoa flavor with creamy richness.",
-            "A jumbo red velvet cupcake finished with creamy cream-cheese-style frosting, red velvet cake crumbs, a smooth drizzle, and loaded red velvet pieces."
-        ],
-        birthday: [
-            "Sprinkles, vanilla, and birthday-cake nostalgia.",
-            "A jumbo funfetti-style cupcake topped with creamy birthday-cake frosting, colorful sprinkles, cake crumbs, white drizzle, and chunks of birthday cake."
-        ],
-        cinnamon: [
-            "Warm cinnamon-sugar flavor, cupcake style.",
-            "A jumbo cinnamon-inspired cupcake layered with brown sugar and warm spice, finished with creamy frosting, cinnamon crumble, vanilla glaze, and cinnamon-roll pieces."
-        ],
-        peach: [
-            "Juicy peach flavor with buttery cobbler crunch.",
-            "A jumbo peach cobbler cupcake layered with sweet peach filling, creamy frosting, cinnamon-spiced cobbler crumble, peach drizzle, and peach pieces."
-        ]
-    },
-
-    jars: {
-        cookies: [
-            "Creamy cheesecake layered with Oreo overload.",
-            "A 6 oz layered dessert packed with creamy cheesecake filling, Oreo crumbs, cookies-and-cream layers, chocolate drizzle, and crushed Oreo pieces."
-        ],
-        strawberry: [
-            "Creamy strawberry layers with signature crunch.",
-            "A 6 oz layered strawberry cheesecake dessert with creamy filling, strawberry sauce, cake and crumb layers, and our signature strawberry crunch."
-        ],
-        biscoff: [
-            "Cookie butter, cheesecake, and Biscoff crunch.",
-            "A 6 oz layered dessert featuring creamy cheesecake filling, Biscoff cookie butter, crushed Biscoff cookies, cake layers, and rich cookie-butter drizzle."
-        ],
-        chocolate: [
-            "Deep chocolate layers for serious chocolate cravings.",
-            "A 6 oz chocolate-loaded dessert layered with creamy chocolate filling, chocolate cake or brownie pieces, chocolate sauce, and rich chocolate crumbs."
-        ],
-        snickers: [
-            "Cheesecake layered with caramel, chocolate, and peanuts.",
-            "A 6 oz layered Snickers dessert packed with creamy cheesecake filling, chocolate cake, caramel, chocolate sauce, peanuts, and chopped Snickers pieces."
-        ],
-        banana: [
-            "Classic banana pudding with a loaded twist.",
-            "A 6 oz layered banana pudding dessert with creamy banana filling, vanilla wafers, soft cake layers, wafer crumbs, and a rich whipped finish."
-        ],
-        redvelvet: [
-            "Red velvet cake layered with creamy cheesecake.",
-            "A 6 oz red velvet dessert layered with creamy cheesecake filling, red velvet cake pieces, smooth cream-cheese-style layers, and red velvet crumbs."
-        ],
-        birthday: [
-            "Funfetti layers packed with birthday-cake flavor.",
-            "A 6 oz birthday-cake dessert layered with creamy cheesecake filling, funfetti cake, sprinkles, cake crumbs, and sweet vanilla birthday-cake flavor."
-        ],
-        cinnamon: [
-            "Creamy cinnamon layers with warm brown sugar flavor.",
-            "A 6 oz cinnamon-roll-inspired dessert layered with creamy filling, cinnamon cake pieces, brown sugar crumble, vanilla glaze, and cinnamon-roll pieces."
-        ],
-        peach: [
-            "Peach cobbler layered with creamy cheesecake.",
-            "A 6 oz peach cobbler dessert layered with creamy cheesecake filling, sweet peaches, cake or crumble layers, cinnamon-spiced cobbler topping, and peach sauce."
-        ],
-        strawberrybanana: [
-            "Strawberry and banana pudding in one loaded jar.",
-            "A 6 oz layered dessert combining creamy banana pudding with strawberries, vanilla wafers, strawberry sauce, and soft cake and crumb layers."
-        ]
-    },
-
-    apples: {
-        cookies: [
-            "Crunchy apple, creamy cheesecake, Oreo everything.",
-            "A crisp Granny Smith apple stuffed and loaded with creamy cheesecake filling, coated in cookies-and-cream crunch, drizzled with white chocolate, and topped with cheesecake and Oreo pieces."
-        ],
-        strawberry: [
-            "Strawberry crunch outside, cheesecake chaos inside.",
-            "A crisp Granny Smith apple filled with creamy cheesecake, coated in strawberry crunch, finished with strawberry sauce and white drizzle, and crowned with cheesecake and strawberry topping."
-        ],
-        biscoff: [
-            "Tart apple meets rich cookie-butter cheesecake.",
-            "A crisp Granny Smith apple loaded with creamy cheesecake, coated in Biscoff crumbs, drizzled with cookie butter, and topped with cheesecake and Biscoff cookies."
-        ],
-        snickers: [
-            "Caramel, chocolate, peanuts, cheesecake, and crunch.",
-            "A crisp Granny Smith apple stuffed with cheesecake filling, covered in chocolate-peanut crunch, finished with caramel and chocolate drizzle, and topped with cheesecake and Snickers pieces."
-        ],
-        banana: [
-            "Banana pudding meets cheesecake-stuffed apple.",
-            "A crisp Granny Smith apple filled with creamy cheesecake, coated in vanilla wafer crumbs, topped with banana-pudding flavor, cheesecake, wafers, and a creamy vanilla drizzle."
-        ],
-        redvelvet: [
-            "Cheesecake-stuffed apple with red velvet richness.",
-            "A crisp Granny Smith apple filled with creamy cheesecake, coated in red velvet crumbs, finished with a sweet cream drizzle, and topped with cheesecake and red velvet cake pieces."
-        ],
-        birthday: [
-            "Sprinkles, cheesecake, and celebration in every bite.",
-            "A crisp Granny Smith apple stuffed with creamy cheesecake, coated in birthday-cake crumbs and sprinkles, finished with white drizzle, and topped with cheesecake and colorful cake pieces."
-        ]
-    },
-
-    cakes: {
-        cookies: [
-            "Oreo-packed from top to crumb-coated bottom.",
-            "A 6-inch Signature Cake with a cookies-and-cream cake profile, Oreo buttercream, rich chocolate drip, Oreo crumb coating, piped swirls, cookie crumbs, and Oreo pieces. Available in 2 or 3 full cake layers."
-        ],
-        strawberry: [
-            "Strawberry sweetness wrapped in signature crunch.",
-            "A 6-inch Signature Cake featuring strawberry cake flavor, strawberry buttercream and filling, glossy strawberry drip, strawberry crunch coating, piped swirls, and fresh strawberries. Available in 2 or 3 full cake layers."
-        ],
-        biscoff: [
-            "Cookie butter from the inside out.",
-            "A 6-inch Signature Cake featuring Biscoff-flavored cake, cookie-butter buttercream and filling, Biscoff spread drip, cookie crumb coating, piped swirls, and Biscoff cookies. Available in 2 or 3 full cake layers."
-        ],
-        chocolate: [
-            "Chocolate cake pushed all the way overboard.",
-            "A 6-inch chocolate Signature Cake layered with chocolate buttercream and ganache, finished with dark chocolate drip, brownie-chocolate crumb coating, chocolate swirls, brownie chunks, and chocolate pieces. Available in 2 or 3 full cake layers."
-        ],
-        redvelvet: [
-            "Classic red velvet with a loaded finish.",
-            "A 6-inch red velvet Signature Cake paired with cream-cheese-style frosting, a creamy white drip, red velvet crumb coating, piped swirls, and red velvet cake pieces. Available in 2 or 3 full cake layers."
-        ],
-        birthday: [
-            "Funfetti celebration baked into every layer.",
-            "A 6-inch funfetti Signature Cake with birthday-cake buttercream and filling, white vanilla drip, colorful sprinkle coating, piped swirls, rainbow sprinkles, and birthday cake pieces. Available in 2 or 3 full cake layers."
-        ],
-        banana: [
-            "Banana pudding transformed into a loaded cake.",
-            "A 6-inch banana-pudding Signature Cake layered with creamy banana-pudding filling and vanilla-banana buttercream, finished with a creamy vanilla drip, vanilla-wafer crumb coating, piped swirls, wafers, banana pudding, and banana garnish. Available in 2 or 3 full cake layers."
-        ]
-    },
-
-    half: {
-        half: [
-            "Two Signature flavors. One seriously loaded cake.",
-            "Can't choose just one? Pick two Signature flavors and get both in one 6-inch cake. Every cake layer is split evenly between your two selections, while each half of the exterior receives its own matching frosting, drip, crunch, and toppings."
-        ]
-    },
-
-    chocolate: {
-        strawberry: [
-            "Fresh strawberries dressed for dessert.",
-            "Fresh strawberries dipped in your choice of milk, white, or dark chocolate, then finished with your choice of Strawberry Crunch, Biscoff Cookie Butter, Cookies & Cream, or Birthday Cake topping—or choose No Topping."
-        ],
-        oreo: [
-            "Classic Oreos dipped, drizzled, and loaded.",
-            "Oreo cookies coated in your choice of milk, white, or dark chocolate and finished with your choice of Strawberry Crunch, Biscoff Cookie Butter, Cookies & Cream, or Birthday Cake topping—or choose No Topping."
-        ],
-        pretzel: [
-            "Salty crunch covered in loaded chocolate.",
-            "Crisp pretzel rods dipped in your choice of milk, white, or dark chocolate and finished with your choice of Strawberry Crunch, Biscoff Cookie Butter, Cookies & Cream, or Birthday Cake topping—or choose No Topping."
-        ],
-        rice: [
-            "Crispy, chewy, chocolate-covered goodness.",
-            "Classic crispy marshmallow treats coated in your choice of milk, white, or dark chocolate and finished with your choice of Strawberry Crunch, Biscoff Cookie Butter, Cookies & Cream, or Birthday Cake topping—or choose No Topping."
-        ]
-    }
-};
-
-function productDescription(category, flavor, popup = false) {
-    if(Object.hasOwn(C.ownerDescriptions||{},category))return C.ownerDescriptions[category];
-    const key = category === "half" ? "half" : flavor;
-
-    return SHOP_COPY[category]?.[key]?.[popup ? 1 : 0] || "";
-}
-
-function shoppingBagIcon() {
-    return `
-        <svg
-            class="shop-bag-icon"
-            viewBox="0 0 32 36"
-            fill="none"
-            aria-hidden="true"
-            focusable="false"
-        >
-            <path
-                d="M6 11h20l2 21H4L6 11Z"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linejoin="round"
-            />
-            <path
-                d="M11 13V8a5 5 0 0 1 10 0v5"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-            />
-            <path
-                d="M16 19v8m-4-4h8"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-            />
-        </svg>
-    `;
-}
-
+function productDescription(category,flavor,popup=false){return cards.productDescription(category,flavor,popup);}
+function shoppingBagIcon(){return cards.shoppingBagIcon();}
 function cheesecakeDrizzle(position) {
     const top = position === "top";
 
@@ -721,6 +391,7 @@ const viewBox = top
 
 function popupImageFor(category, flavor) {
     const source = imageFor(category, flavor);
+    if(presentationFor(category,flavor).image)return source;
 
     if (
         !source ||
@@ -730,6 +401,7 @@ function popupImageFor(category, flavor) {
     }
 
     const url = new URL(source, document.baseURI);
+    if (!url.pathname.includes("/images/")) return source;
     const slash = url.pathname.lastIndexOf("/");
 
     let filename = decodeURIComponent(
@@ -818,7 +490,7 @@ if (!P?.care || typeof P.combine !== "function") {
             return C.chocolate.treats[id].name;
         }
 
-        return C.flavors[id];
+        return M.productName(category,id);
     };
 
     const allergenLabels = ids =>
@@ -955,64 +627,8 @@ if (!P?.care || typeof P.combine !== "function") {
 
 
     `;
-}
-
-function ensureSignatureCards() {
-    const grid = $(
-        "#signatureCakes .signature-cake-grid"
-    );
-
-    if (!grid) {
-        return;
-    }
-
-    const definitions = [
-        {
-            category: "cakes",
-            flavor: "banana",
-            name: "Banana Pudding"
-        },
-        {
-            category: "half",
-            flavor: "half",
-            name: C.half.name
-        }
-    ];
-
-    definitions.forEach(item => {
-        let card = $$("article", grid).find(article =>
-            article.dataset.shopFlavor === item.flavor ||
-            $("h3", article)?.textContent.trim() === item.name
-        );
-
-        if (!card) {
-            card = document.createElement("article");
-        }
-
-        card.classList.add("signature-cake-product");
-
-        card.dataset.shopCategory = item.category;
-        card.dataset.shopFlavor = item.flavor;
-
-        card.innerHTML = `
-            <div
-                class="signature-cake-image-wrap"
-                data-shop-art
-            >
-                <img
-                    src="${esc(
-                        C.newCakeAssets[item.flavor]
-                    )}"
-                    alt="${esc(item.name)} Signature Cake"
-                    class="signature-cake-image"
-                >
-            </div>
-
-            <h3>${esc(item.name)}</h3>
-        `;
-
-        grid.append(card);
-    });
+    const nutritionKeys=x.category==='half'?[x.halfId||'half']:x.category==='chocolate'?[...new Set((x.pieces||[]).map(p=>p.type).filter(Boolean))]:['cupcakes','jars','apples'].includes(x.category)?Object.keys(x.mix||{}).filter(id=>Number(x.mix[id])>0):[x.flavor];
+    for(const id of nutritionKeys){const info=presentationFor(x.category,id).nutrition;if(!info)continue;const content=window.TPJItemNutrition?.display(info);if(content){const heading=document.createElement('h4');heading.textContent=displayName(x.category,id)||id;root.append(heading,content);}}
 }
 
 function customerDetails(item) {
@@ -1021,53 +637,7 @@ function customerDetails(item) {
             !detail.includes("% box discount:")
     );
 }
-function chocolatePieceArt(id, piece) {
-    const kinds = {
-        pretzel: 'Pretzel',
-        oreo: 'Oreo',
-        strawberry: 'Strawberries',
-        rice: 'Rice-Krispy'
-    };
-
-    const flavors = {
-        birthday: 'Birthday',
-        biscoff: 'Biscoff',
-        cookies: 'Oreo',
-        strawberry: 'Strawberry'
-    };
-
-    const bases = {
-        white: 'White',
-        milk: 'Milk',
-        dark: 'Dark'
-    };
-
-    const kind = kinds[id];
-    if (!kind) return null;
-
-    const base = bases[piece?.base]
-        ? piece.base
-        : 'white';
-
-    const finishedFlavor =
-        flavors[piece?.topping] || null;
-
-    const variant = finishedFlavor
-        ? (base === 'white'
-            ? finishedFlavor
-            : bases[base] + '-' + finishedFlavor)
-        : bases[base];
-
-    return {
-        src: encodeURI(
-            '../images/Shop/Chocolate Treats/' +
-            'Chocolate-' + variant + '-' + kind + '.png'
-        ),
-        finishedFlavor,
-        noTopping: piece?.topping === 'none'
-    };
-}
-
+function chocolatePieceArt(id,piece){return cards.chocolatePieceArt(id,piece);}
 function renderDesktopTray() {
     const compactTray = !matchMedia(
         '(min-width: 1200px) and (hover: hover) and (pointer: fine)'
@@ -1126,7 +696,7 @@ function renderDesktopTray() {
 
     const label = id => treats
         ? C.chocolate.treats[id]?.name || ''
-        : C.flavors[id] || '';
+        : M.productName(category==='half'?'cakes':category,id) || '';
 
     const ids = treats
         ? Object.keys(C.chocolate.treats)
@@ -1160,7 +730,7 @@ function renderDesktopTray() {
                 item?.topping === 'none'
             : item === x.flavor;
     }
-    const name = pack || treats ? 'Build Your Box' : category === 'half' ? 'Half & Half Cake' : 'Signature Cake';
+    const name = pack || treats ? 'Build Your Box' : category === 'half' ? displayName('half',x.halfId||'half') : 'Signature Cake';
 
     $('#shopDialogTitle', dialog).textContent = name;
 
@@ -1649,6 +1219,7 @@ ${category === 'half' ? '<figcaption>Example appearance.</figcaption>' : ''}
 
             ${main}
 
+            <div id="shopConfigurableModifiers" class="tpj-tray-modifiers"></div>
             <div class="tpj-tray-about"></div>
 
             <footer class="tpj-tray-footer">
@@ -1671,6 +1242,8 @@ ${category === 'half' ? '<figcaption>Example appearance.</figcaption>' : ''}
         `;
 
         updateProductTotal();
+        const originalFlavor=x.flavor||x.halfId||'half',styleKey=category==='chocolate'?'treat:'+originalFlavor:category==='half'?'product:cakes:'+(x.halfId||'half'):'product:'+category+':'+originalFlavor;
+        window.TPJProductDesign.apply(dialog,C,'popup',styleKey,presentationFor(category,originalFlavor).category||(category==='half'?'cakes':category),'menu',window.TPJProductDesign.campaignFor(availability,category,x.layers||x.size||undefined));
 
         if (treats && selected !== null) {
             add.disabled = true;
@@ -2058,7 +1631,7 @@ function renderProduct() {
 
                 ${splitDetails}
 
-                <div id="shopProductOptions"></div>
+                <div id="shopProductOptions"></div><div id="shopConfigurableModifiers"></div>
 
                 <div class="shop-product-information">
                     <details class="shop-about">
@@ -2101,6 +1674,8 @@ function renderProduct() {
     `);
 
     dialog.classList.add("shop-product-dialog");
+    const studioKey=category==='chocolate'?'treat:'+flavor:category==='half'?'product:cakes:'+(flavor||'half'):'product:'+category+':'+flavor;
+    window.TPJProductDesign.apply(dialog,C,'popup',studioKey,presentationFor(category,flavor).category||(category==='half'?'cakes':category),'menu',window.TPJProductDesign.campaignFor(availability,category,config.layers||config.size||undefined));
 
     const options = $("#shopProductOptions", dialog);
 
@@ -2130,7 +1705,7 @@ function renderProduct() {
                                 ${C.categories[category].singular}${
                                     Number(number) === 1 ? "" : "s"
                                 }
-                                — ${M.money(price)}
+                                — ${M.money(M.packPrice(category,flavor,number,availability))}
                             </option>
                         `).join("")
                     }
@@ -2178,7 +1753,7 @@ function renderProduct() {
                                 : C.categories.cakes.prices
                         ).map(([number, price]) => [
                             number,
-                            number + " Layers — " + M.money(price)
+                            number + " Layers — " + M.money(M.packPrice(category,flavor,number,availability))
                         ]),
 
                         x.layers
@@ -2340,6 +1915,7 @@ function renderProduct() {
 
     $("#shopAdd", dialog).onclick = () => {
         try {
+            M.quoteCart([...cart.filter(item=>item.id!==editing),x],availability);
             const quoted = M.quote(x, availability);
             const wasEditing = Boolean(editing);
 
@@ -2463,7 +2039,7 @@ function renderPackMix() {
                                 <span>
                                     Keep all
                                     <strong>
-                                        ${esc(C.flavors[x.flavor])}
+                                        ${esc(displayName(x.category,x.flavor))}
                                     </strong>
                                 </span>
                             </button>
@@ -2504,7 +2080,7 @@ function renderPackMix() {
                 C.categories[x.category].flavors.map(flavor => `
                     <label class="shop-flavor-row">
                         <span>
-                            ${esc(C.flavors[flavor])}${
+                            ${esc(displayName(x.category,flavor))}${
                                 M.available(
                                     x.category,
                                     flavor,
@@ -2517,7 +2093,7 @@ function renderPackMix() {
 
                         <input
                             aria-label="${esc(
-                                C.flavors[flavor]
+                                displayName(x.category,flavor)
                             )} count"
                             data-flavor="${flavor}"
                             type="number"
@@ -2951,8 +2527,31 @@ $("#shopChocolateMix", root).onchange = event => {
    LIVE PRICE / VALIDATION MESSAGE
 ===================================================== */
 
+function renderConfigurableModifiers(){
+    const root=$('#shopConfigurableModifiers',dialog),x=config;if(!root||!x||x.category==='custom')return;
+    let targets=[];
+    try{targets=M.catalogUnits(M.quote({...x,modifierSelections:[]},{...availability,catalogModifiers:{}})).map(([key])=>key);}catch{root.replaceChildren();delete root.dataset.signature;return;}
+    const projected=availability.catalogModifiers||{},entries=targets.flatMap(key=>(Object.hasOwn(projected,key)?projected[key].groups:[]).map(g=>({target:key,targetLabel:projected[key].label,...g})));
+    const signature=JSON.stringify(entries);if(root.dataset.signature===signature)return;
+    root.dataset.signature=signature;root.replaceChildren();
+    const previous=x.modifierSelections||[];
+    const valid=previous.filter(v=>entries.some(g=>g.target===v.target&&g.id===v.id&&g.options.includes(v.option)));
+    if(previous.length!==valid.length){const note=document.createElement('p');note.setAttribute('role','status');note.textContent='Some saved options no longer apply. Review your selections before saving.';root.append(note);}
+    x.modifierSelections=valid;
+    if(!entries.length)return;
+    const heading=document.createElement('h3');heading.textContent='Customize selected desserts';root.append(heading);
+    const help=document.createElement('p');help.textContent='Each selection applies to every piece of that dessert in this configuration.';root.append(help);
+    for(const group of entries){
+        const label=document.createElement('label');label.className='shop-field';label.textContent=group.targetLabel+' — '+group.name;
+        const select=document.createElement('select');select.dataset.modifierTarget=group.target;select.add(new Option('No selection',''));for(const v of group.options)select.add(new Option(group.prices?.[v]?v+' (+$'+(group.prices[v]/100).toFixed(2)+' per piece)':v,v));
+        select.value=valid.find(v=>v.target===group.target&&v.id===group.id)?.option||'';
+        select.onchange=()=>{x.modifierSelections=(x.modifierSelections||[]).filter(v=>v.target!==group.target||v.id!==group.id);if(select.value)x.modifierSelections.push({target:group.target,id:group.id,option:select.value});updateProductTotal();};label.append(select);root.append(label);
+    }
+}
+
 function updateProductTotal() {
         renderDessertAbout();
+        renderConfigurableModifiers();
     if (
         !config ||
         !$("#shopAdd", dialog)
@@ -3039,9 +2638,7 @@ function updateProductTotal() {
     ) {
         partial =
             (
-                C.categories[
-                    x.category
-                ].prices[x.size] || 0
+                M.packPrice(x.category,x.flavor,x.size,availability) || 0
             ) *
             (x.quantity || 1);
     }
@@ -3055,11 +2652,7 @@ function updateProductTotal() {
     ) {
         partial =
             (
-                (
-                    x.category === "half"
-                        ? C.half.prices
-                        : C.categories.cakes.prices
-                )[x.layers] || 0
+                M.packPrice(x.category,x.flavor,x.layers,availability) || 0
             ) *
             (x.quantity || 1);
     }
@@ -3117,6 +2710,12 @@ function updateProductTotal() {
    CART DISPLAY / EDITING
 ===================================================== */
 
+function customCartImages(item){
+    const product=C.customProducts?.[item.product];
+    const entries=Array.isArray(item.boxSlots)?item.boxSlots:Array.isArray(item.boxContents)?item.boxContents:[];
+    if(!entries.length)return product?.image?'<img src="'+esc(presentationImage(product.image))+'" alt="'+esc(product.name)+'">':'';
+    return entries.map(id=>{if(!id)return '<span class="tpj-cart-empty-slot" aria-label="Empty space"></span>';const native=/^product:(cupcakes|jars|apples):(.+)$/.exec(id),p=C.customProducts?.[id];const src=native?popupImageFor(native[1],native[2]):p?.image?presentationImage(p.image):'';const name=native?M.productName(native[1],native[2]):p?.name||'Saved dessert';return src?'<img src="'+esc(src)+'" alt="'+esc(name)+'">':'<span>'+esc(name)+'</span>';}).join('');
+}
 function cartMarkup() {
     return cart.map(item => {
         const quoted =
@@ -3138,6 +2737,7 @@ function cartMarkup() {
 
         return `
             <article class="shop-cart-row">
+                ${item.category==='custom'?'<div class="tpj-cart-package-art">'+customCartImages(item)+'</div>':''}
                 <h3>
                     ${esc(
                         quoted?.title ||
@@ -3173,7 +2773,7 @@ function cartMarkup() {
                                 >
                                     ${
                                         Array.from(
-                                            { length: 99 },
+                                            { length: item.category==='custom'&&C.productOrdering?.[item.product]?.quantity===false?1:99 },
 
                                             (_, index) =>
                                                 index + 1
@@ -3347,6 +2947,7 @@ $$(
             return;
         }
 
+        try { M.quoteCart(cart.map(entry=>entry.id===item.id?{...entry,quantity:chosen}:entry),availability); } catch(error) { select.value=String(item.quantity); $("#shopConnectionNotice",dialog).textContent=error.message; return; }
         item.quantity = chosen;
 
         persist();
@@ -3377,12 +2978,7 @@ $$(
             }
 
             try {
-                cart.forEach(item =>
-                    M.quote(
-                        item,
-                        availability
-                    )
-                );
+                M.quoteCart(cart, availability);
 
                 openCheckout();
 
@@ -3487,7 +3083,7 @@ function checkoutSummary() {
         const treatImages = item.category === 'chocolate' ? (quoted.pieces || []).map(piece => chocolatePieceArt(piece.type, piece)).filter(Boolean) : [];
         const images = item.category === 'chocolate'
             ? treatImages.map(image => '<img src="'+esc(image.src)+'" alt="">').join('')
-            : item.category === 'custom' ? '' : flavors.filter(Boolean).map(id => {
+            : item.category === 'custom' ? customCartImages(item) : flavors.filter(Boolean).map(id => {
             const src = popupImageFor(item.category === 'half' ? 'cakes' : item.category,id);
             return src ? '<img src="'+esc(src)+'" alt="">' : '';
         }).join('');
@@ -3561,6 +3157,7 @@ function openCheckout() {
                     </div>
                 </div>
 
+                <p id="shopCapacityNotice" class="shop-live" aria-live="polite"></p>
                 <fieldset
                     id="shopDeliveryFields"
                     hidden
@@ -3710,7 +3307,7 @@ function openCheckout() {
 
 
                 </div><aside class="tpj-checkout-summary"><h3>Your Order</h3>${checkoutSummary()}
-                    <p id="shopFulfillmentTotal" class="shop-live" aria-live="polite"></p>
+                    <label class="shop-field">Discount code <input name="discountCode" maxlength="24" autocomplete="off"></label><button type="button" class="shop-button secondary" data-apply-discount>Apply code</button><div data-discount-verification></div><p data-discount-status role="status"></p><p id="shopFulfillmentTotal" class="shop-live" aria-live="polite"></p>
                     <p class="shop-notice">${esc(C.messages.request)}</p>
                 </aside></div>
                 <label
@@ -3834,21 +3431,113 @@ function openCheckout() {
                     : "Pickup " +
                       M.money(0)
             ) +
+            (appliedDiscount ? "\nDiscount −" + M.money(appliedDiscount.cents) : "") +
             "\nEstimated total " +
             M.money(
-                subtotal() + fee
+                subtotal() + fee - (appliedDiscount?.cents||0)
             );
     };
 
-    form.oninput = sync;
-    form.onchange = sync;
+    let appliedDiscount = null;
+    const discountInput = form.elements.discountCode;
+    const discountStatus = $("[data-discount-status]", form);
+    const applyDiscount = $("[data-apply-discount]", form);
+    let discountSequence = 0;
+    let discountPending = false;
+    let discountFailed = false;
+    const identity=window.TPJDiscountVerification?.mount({host:$('[data-discount-verification]',form),email:form.elements.email,scope:'menu',apiBase:API,onChange:()=>refreshDiscount(discountInput.value.trim().toUpperCase())});
+    async function refreshDiscount(code = "") {
+        const sequence = ++discountSequence;
+        discountPending = true;
+        discountFailed = false;
+        appliedDiscount = null;
+        discountStatus.textContent = "Checking eligible discounts…";
+        applyDiscount.disabled = true;
+        sync();
+        try {
+            const response = await fetch(API + "/api/shop/discount-preview", {
+                method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({code, items:cart,email:form.elements.email.value,discountProof:identity?.get()||undefined})
+            });
+            const result = await response.json();
+            if (sequence !== discountSequence || !form.isConnected) return;
+            if (!response.ok) throw Error(result.error || "Discounts could not be checked.");
+            appliedDiscount = result.discount;
+            discountStatus.textContent = !appliedDiscount ? "" : (appliedDiscount.applicationMode === 'automatic' ? appliedDiscount.name : code) + " applied. Savings: " + M.money(appliedDiscount.cents) + (appliedDiscount.afterTax ? ". Applied after tax on your approved order." : ".");
+        } catch (error) {
+            if (sequence !== discountSequence || !form.isConnected) return;
+            discountFailed = true;
+            discountStatus.textContent = error.message;
+        } finally {
+            if (sequence === discountSequence && form.isConnected) {
+                discountPending = false;
+                applyDiscount.disabled = false;
+                sync();
+            }
+        }
+    }
+    discountInput.addEventListener("input", () => {
+        ++discountSequence;
+        discountPending = false;
+        discountFailed = false;
+        appliedDiscount = null;
+        applyDiscount.disabled = false;
+        discountStatus.textContent = "";
+        if (!discountInput.value.trim() && availability.automaticDiscounts) refreshDiscount();
+        else sync();
+    });
+    applyDiscount.onclick = () => {
+        const code = discountInput.value.trim().toUpperCase();
+        if (!code && !availability.automaticDiscounts) { discountStatus.textContent = "Enter a discount code."; return; }
+        refreshDiscount(code);
+    };
+
+
+    let capacityWindows=[],capacityHours={},queriedCapacityDate,blocked;
+    const capacityNotice = $("#shopCapacityNotice", form);
+    function showCapacity() {
+        const method = form.elements.method.value;
+        let time;
+        try {
+            time = window.TPJOrderTime.parse($("#shopRequestTime", form).value);
+        } catch {
+            capacityNotice.textContent = "";
+            return;
+        }
+        const hours = capacityHours[method];
+        const outside = Array.isArray(hours) && !hours.some(w=>w.start<=time&&time<w.end);
+        const full = capacityWindows.some(window => window.category === "menu_" + method &&
+            window.starts <= time && time < window.ends);
+        const closed=blocked?.allDay||blocked?.windows?.some(w=>w.start<=time&&time<w.end);
+        capacityNotice.textContent = closed ? "That fulfillment date or time is blocked. Choose another date or time." : outside ? "That time is outside the configured " + method + " hours. Choose another date or time." : full ? "That fulfillment window is full. Choose another date or time." : "";
+    }
+    function syncCheckout() {
+        sync();
+        const date = form.elements.date.value;
+        if (date !== queriedCapacityDate) {
+            queriedCapacityDate = date;
+            blocked=null; capacityWindows = []; capacityHours = {};
+            if (date) {
+                fetch(API + "/api/site/bakery-capacity?date=" + encodeURIComponent(date), { cache: "no-store" })
+                    .then(response => response.ok ? response.json() : null)
+                    .then(result => {
+                        if (!result || queriedCapacityDate !== date || !form.isConnected) return;
+                        blocked=result.blocked; capacityWindows = result.windows; capacityHours = result.hours || {};
+                        showCapacity();
+                    }).catch(() => {});
+            }
+        }
+        showCapacity();
+    }
+    form.oninput = syncCheckout;
+    form.onchange = syncCheckout;
 
     $(
         "#shopBackCart",
         form
     ).onclick = openCart;
 
-    sync();
+    syncCheckout();
+    if(availability.automaticDiscounts)refreshDiscount();
 
     form.onsubmit = event => {
         event.preventDefault();
@@ -3906,6 +3595,8 @@ function openCheckout() {
             website:
                 values.website || "",
 
+            saleRevision:availability.saleRevision,
+            modifierRevision:availability.modifierRevision,
             availabilityRevision:
                 availability.revision
         };
@@ -3921,8 +3612,13 @@ function openCheckout() {
             payload.catalogVersion =
                 C.version;
 
-            payload.expectedTotalCents =
-                validated.totalCents;
+            const enteredCode = discountInput.value.trim().toUpperCase();
+            if(discountPending)throw Error('Discounts are being checked. Try again shortly.');
+            if(discountFailed)throw Error('Check the discount again before submitting.');
+            if(enteredCode && (appliedDiscount?.code!==enteredCode||appliedDiscount.applicationMode==='automatic'))throw Error('Apply the discount code before sending your request.');
+            if(appliedDiscount&&appliedDiscount.applicationMode!=='automatic')payload.discountCode=appliedDiscount.code;
+            if(identity?.get())payload.discountProof=identity.get();
+            payload.expectedTotalCents = validated.totalCents-(appliedDiscount?.cents||0);
 
             submitOrderRequest(payload, form.querySelector('button[type="submit"]'), $('#shopCheckoutError', form));
 
@@ -4016,7 +3712,7 @@ async function submitOrderRequest(payload, button, errorElement) {
 
             cart = [];
 
-            persist();
+            persist('submitted');
 
             openDialog(
                 "Request Received",
@@ -4071,88 +3767,7 @@ async function submitOrderRequest(payload, button, errorElement) {
 
    Their original grid classes and image wrappers remain.
 ===================================================== */
-ensureSignatureCards();
-
-for (
-    const [category, definition]
-    of Object.entries(
-        C.categories
-    )
-) {
-    const section =
-        document.getElementById(
-            definition.section
-        );
-
-    if (!section) {
-        continue;
-    }
-
-    $$(
-        "article",
-        section
-    ).forEach(card => {
-        if (
-            card.dataset.shopCategory
-        ) {
-            return;
-        }
-
-        const name = $(
-            "h3",
-            card
-        )?.textContent.trim();
-
-        const flavor =
-            Object.keys(
-                C.flavors
-            ).find(
-                id =>
-                    C.flavors[id] === name
-            ) ||
-            C.cardAliases[name];
-
-        if (
-            flavor &&
-            definition.flavors
-                .includes(flavor)
-        ) {
-            card.dataset.shopCategory =
-                category;
-
-            card.dataset.shopFlavor =
-                flavor;
-        }
-    });
-}
-
-const treatCards = {
-    Strawberries: "strawberry",
-    Oreos: "oreo",
-    "Pretzel Rods": "pretzel",
-    "Rice Krispy Treats": "rice",
-    "Rice Krispie Treats": "rice"
-};
-
-$$(
-    "#chocolateTreats article"
-).forEach(card => {
-    const flavor = treatCards[
-        $(
-            "h3",
-            card
-        )?.textContent.trim()
-    ];
-
-    if (flavor) {
-        card.dataset.shopCategory =
-            "chocolate";
-
-        card.dataset.shopFlavor =
-            flavor;
-    }
-});
-
+cards.initialize();
 
 /* =====================================================
    ADD BUTTONS / PRICES TO THE EXISTING CARDS
@@ -4374,19 +3989,36 @@ window.addEventListener("hashchange", () => {
 });
 refreshAvailability();
 
-function renderOwnerMenu(){
- $$('[data-owner-menu]').forEach(n=>n.remove());
- for(const [id,definition]of Object.entries(C.categories)){const section=document.getElementById(definition.section),removed=(C.removed||[]).includes('category:'+id);if(section)section.style.display=removed?'none':'';document.querySelectorAll('a[href="#'+definition.section+'"]').forEach(a=>a.style.display=removed?'none':'');}
- const chocolate=document.getElementById('chocolateTreats');if(chocolate)chocolate.style.display=(C.removed||[]).includes('category:chocolate')?'none':'';
- function cardFor(category,title,image,description,price,onChoose){const section=document.getElementById(category==='chocolate'?'chocolateTreats':C.categories[category]?.section);if(!section)return;const grid=section.querySelector('.dessert-product-grid,.signature-cake-grid,.chocolate-collection-grid');if(!grid)return;const card=document.createElement('article');card.dataset.ownerMenu='';card.className='dessert-product-card';card.innerHTML=(image?'<img style="width:100%;max-height:260px;object-fit:contain" src="'+esc(image)+'" alt="'+esc(title)+'">':'')+'<h3>'+esc(title)+'</h3><p>'+esc(description)+'</p><p>'+esc(M.money(price))+'</p><button class="shop-button" type="button">Choose '+esc(title)+'</button>';card.querySelector('button').onclick=onChoose;grid.append(card);}
- for(const [id,p]of Object.entries(C.customProducts||{})){if(!M.enabled(availability,'custom:'+id)||!M.enabled(availability,'category:'+p.category))continue;cardFor(p.category,p.name,p.image,p.description,p.price,()=>openCustomProduct(id));}
- for(const [id,p]of Object.entries(C.ownerExtraFlavors||{}))for(const category of p.categories){if(!M.available(category,id,availability))continue;cardFor(category,p.name,p.image,C.categories[category].description,Number(Object.values(C.categories[category].prices)[0]),()=>openProduct(category,id));}
-}
-function openCustomProduct(id,item=null){
+function openCustomProduct(id,item=null,transition=null){
  config=null;editing=item?.id||null;const p=C.customProducts?.[id];if(!p){openDialog('Product unavailable','<p>This product has been removed from the current menu. Please choose another item.</p>');return;}
- openDialog(p.name,'<p>'+esc(p.description||'')+'</p>'+selectedAllergensHTML({category:'custom',product:id,title:p.name})+'<p>Price per product/package: '+esc(M.money(p.price))+'</p><label>Quantity<input id="customQuantity" type="number" min="1" max="99" step="1" required value="'+(item?.quantity||1)+'"></label><p id="customTotal"></p><p id="customError" role="alert"></p><button type="button" id="customAdd" class="shop-button">'+(item?'Update cart':'Add to cart')+'</button>');
- const field=$('#customQuantity',dialog),total=$('#customTotal',dialog),button=$('#customAdd',dialog);const value=()=>({category:'custom',product:id,quantity:Number(field.value),id:editing||uid()});const update=()=>{try{const q=M.quote(value(),availability);total.textContent=M.money(q.totalCents);button.disabled=false;$('#customError',dialog).textContent='';}catch(e){button.disabled=true;$('#customError',dialog).textContent=e.message;}};field.oninput=update;
- button.onclick=()=>{try{const x=value();M.quote(x,availability);if(editing)cart=cart.map(v=>v.id===editing?x:v);else cart.push(x);persist();openCart();}catch(e){$('#customError',dialog).textContent=e.message;}};update();
+ const rules=C.productOrdering?.[id],componentMode=rules&&(rules.box||rules.mix||rules.mode==='assortment');let boxEditor=null;
+ const variantCopy=(p.variantFamily?'<div id="customVariantSwitcher"><p><strong>'+esc(p.variantFamily.name)+'</strong> · '+esc(p.variantFamily.options.map(o=>o.name+': '+o.value).join(' · '))+'</p></div>':'');
+ const info=(p.included?'<p><strong>Includes:</strong> '+esc(p.included)+'</p>':'')+selectedAllergensHTML({category:'custom',product:id,title:p.name});
+ const options=variantCopy+'<p class="shop-live">Price per product/package: '+esc(M.money(p.price))+'</p>'+(p.quantityLimit?'<p>Maximum '+p.quantityLimit+' per order.</p>':'')+(p.preorder?'<p>Pre-orders open '+esc(p.preorder.start)+' through '+esc(p.preorder.end)+' (Central time).</p>':'')+'<div id="customBox"></div><label class="shop-field">Choose Quantity<input id="customQuantity" type="number" min="1" max="'+(p.quantityLimit||99)+'" step="1" required value="'+(item?.quantity||1)+'"></label><div id="customModifiers"></div>';
+ openDialog(p.name,window.TPJProductDesign.popup({name:p.name,image:p.image?presentationImage(p.image):'',description:p.description,options,info,editing:!!item?.id,price:M.money(p.price*(item?.quantity||1)),drizzle:cheesecakeDrizzle,packageMode:!!componentMode}));
+ dialog.classList.add(componentMode?'tpj-tray-dialog':'shop-product-dialog');if(componentMode)dialog.dataset.trayKind='pack';window.TPJProductDesign.apply(dialog,C,'popup','custom:'+id,p.category,p.channel||'menu');
+ const nutrition=window.TPJItemNutrition.display(p.nutrition);
+ if(nutrition)$('#customQuantity',dialog).closest('label').before(nutrition);
+ const field=$('#customQuantity',dialog),total=$('#customTotal',dialog),button=$('#customAdd',dialog),root=$('#customModifiers',dialog);
+ if(rules?.quantity===false){field.value=1;field.closest('label').hidden=true;}else window.TPJProductDesign.quantityStepper(field);
+ const groups=rules?.modifiers===false?[]:Object.hasOwn(availability.modifiers||{},id)?availability.modifiers[id]:[];
+ const previous=Array.isArray(item?.modifierSelections)?item.modifierSelections:[];
+ const controls=[];
+ if(groups.length){
+   const heading=document.createElement('h3');heading.textContent='Customize your dessert';root.append(heading);
+   for(const group of groups){
+     const saved=previous.find(x=>x.id===group.id)?.option;
+     const picker=window.TPJProductDesign.choiceGroup(document,group.name,[{value:'',label:'No selection'},...group.options.map(option=>({value:option,label:group.prices?.[option]?option+' (+$'+(group.prices[option]/100).toFixed(2)+')':option}))],group.options.includes(saved)?saved:'',()=>update());
+     root.append(picker.node);controls.push({id:group.id,picker});
+   }
+ }
+ if(previous.some(x=>!groups.some(g=>g.id===x.id&&g.options.includes(x.option)))){
+   const message=document.createElement('p');message.setAttribute('role','status');message.textContent='Some saved options are no longer available. Review your choices before updating this item.';root.prepend(message);
+ }
+ const value=()=>{const selections=controls.filter(c=>c.picker.value()).map(c=>({id:c.id,option:c.picker.value()}));return {category:'custom',product:id,quantity:Number(field.value),id:editing||uid(),...(boxEditor?{boxContents:boxEditor.value(),...(rules.box?{boxSlots:boxEditor.slots()}: {})}:{}),...(selections.length?{modifierSelections:selections}:{})};};
+ if(p.variantFamily){const siblings=Object.entries(C.customProducts||{}).filter(([key,v])=>v.variantFamily?.id===p.variantFamily.id&&v.category===p.category&&(v.channel||'menu')===(p.channel||'menu')&&v.visible!==false&&!C.removed?.includes('custom:'+key));if(siblings.length>1){const picker=window.TPJProductDesign.variantPicker(document,siblings,id,{available:key=>!!M.packageComponent(key,availability,now()),requireAvailable:true,onChange:(next,v)=>{if(next===id)return;const current=value(),nextRules=C.productOrdering?.[next],mode=nextRules&&(nextRules.box||nextRules.mix||nextRules.mode==='assortment'),allowed=new Map((nextRules?.choices||[]).map(c=>[c.product,c])),count=new Map();let dropped=0;const old=current.boxSlots||current.boxContents||[],retained=[];if(mode&&nextRules.mode!=='assortment'){for(const key of old){if(!key){if(nextRules.box&&retained.length<nextRules.slots)retained.push(null);continue;}const n=(count.get(key)||0)+1;if(retained.length>=nextRules.slots||!allowed.has(key)||!M.packageComponent(key,availability,now())||n>Math.min(allowed.get(key).limit,nextRules.repeat?nextRules.slots:1)||!nextRules.mix&&count.size&&!count.has(key)){dropped++;continue;}count.set(key,n);retained.push(key);}}else dropped=old.filter(Boolean).length;const qty=nextRules?.quantity===false?1:Math.max(1,Math.min(v.quantityLimit||99,current.quantity||1));const saved={...current,id:editing||null,product:next,quantity:qty};delete saved.boxContents;delete saved.boxSlots;if(mode&&nextRules.mode!=='assortment'){saved.boxContents=retained.filter(Boolean);if(nextRules.box)saved.boxSlots=Array.from({length:nextRules.slots},(_,i)=>retained[i]||null);}openCustomProduct(next,saved,{dropped,from:current.boxContents?.length||0});}});$('#customVariantSwitcher',dialog).replaceChildren(picker.node);if(transition){const note=document.createElement('p');note.className='tpj-variant-status';note.setAttribute('role','status');note.textContent=transition.dropped?transition.dropped+' selection(s) could not carry over. Review your new package.':'Package updated. Compatible selections retained.';picker.node.after(note);picker.node.querySelector('[aria-pressed=true]')?.focus();}}}
+ const update=()=>{try{const x=value();M.quoteCart([...cart.filter(v=>v.id!==editing),x],availability,now());const q=M.quote(x,availability,now());if(boxEditor){const info=dialog.querySelector('.shop-about');const summary=info.querySelector('summary');info.replaceChildren(summary);const content=document.createElement('div');content.innerHTML=selectedAllergensHTML(q);info.append(content);}total.textContent=M.money(q.totalCents);button.disabled=false;$('#customError',dialog).textContent='';}catch(e){button.disabled=true;$('#customError',dialog).textContent=e.message;}};if(componentMode){const components={...C.customProducts};for(const c of rules.choices){if(!c.product.startsWith('product:'))continue;const [,group,flavor]=c.product.split(':');components[c.product]={name:M.productName(group,flavor)+' '+C.categories[group].singular,image:imageFor(group,flavor)};}boxEditor=window.TPJProductDesign.box(document,rules,components,item?.boxContents,{imageURL:presentationImage,available:pid=>!!M.packageComponent(pid,availability,now()),onChange:update,initialSlots:item?.boxSlots});$('#customBox',dialog).append(boxEditor.node);}field.oninput=update;window.TPJProductDesign.apply(dialog,C,'popup','custom:'+id,p.category,p.channel||'menu');
+ button.onclick=()=>{try{const x=value();M.quoteCart([...cart.filter(v=>v.id!==editing),x],availability,now());if(editing)cart=cart.map(v=>v.id===editing?x:v);else cart.push(x);persist();openCart();}catch(e){$('#customError',dialog).textContent=e.message;}};update();
 }
 
 })();

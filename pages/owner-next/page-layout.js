@@ -1,5 +1,5 @@
 import { escape } from './ui.js';
-import { fixture } from './record-api.js';
+import { ownerWrites } from './record-api.js';
 
 // Contract and defaults shared with tpjPageStyle and js/page-design.js.
 // Only values in this schema enter the structured draft, never HTML or CSS.
@@ -71,7 +71,7 @@ function control(key, value) {
   return `<label class="form-label col-6">${label}<input class="form-control" ${props} ${range ? `type="number" required min="${range[0]}" max="${range[1]}"` : 'type="color"'} value="${escape(value)}"></label>`;
 }
 
-export function layoutPanel(host, { read, apply, save, enabled, report }) {
+export function layoutPanel(host, { read, apply, save, enabled, report, existing=false }) {
   const current = read();
   if (current != null && !validLayout(current)) {
     host.textContent = 'This page uses an unsupported layout. Its settings are protected.';
@@ -80,14 +80,14 @@ export function layoutPanel(host, { read, apply, save, enabled, report }) {
   const style = { ...base, ...current };
   host.innerHTML = `<h3>Page layout</h3><form><fieldset ${enabled ? '' : 'disabled'}>
  <div class="layout-proof rounded mb-2"></div>
- ${Object.entries(groups)
+ ${Object.entries(groups).filter(([name])=>!existing||name!=='Cover image')
    .map(
      ([name, keys], i) =>
-       `<details class="mb-2" ${i === 0 ? 'open' : ''}><summary>${name}</summary><div class="row g-2 mt-1">${keys.map((key) => control(key, style[key])).join('')}</div></details>`,
+       `<details class="mb-2" ${i === 0 ? 'open' : ''}><summary>${name}</summary><div class="row g-2 mt-1">${keys.filter(key=>!existing||key!=='footerVisible').map((key) => control(key, style[key])).join('')}</div></details>`,
    )
    .join('')}
  <button class="btn btn-primary btn-sm">Apply layout</button>
- ${fixture ? '<label class="form-label mt-3">Layout preset name<input class="form-control" name="preset" maxlength="70"></label><button type="button" class="btn btn-sm" data-layout-save>Save layout preset</button>' : ''}
+ ${ownerWrites ? '<label class="form-label mt-3">Layout preset name<input class="form-control" name="preset" maxlength="70"></label><button type="button" class="btn btn-sm" data-layout-save>Save layout preset</button>' : ''}
  </fieldset></form>`;
   const form = host.querySelector('form');
   function preview() {
@@ -135,5 +135,6 @@ export function layoutPanel(host, { read, apply, save, enabled, report }) {
         button.disabled = false;
       }
     };
+  if(existing)form.insertAdjacentHTML('afterbegin','<p class="small text-secondary">Original navigation and footer stay available. Frame individual images in their section controls.</p>');
   preview();
 }

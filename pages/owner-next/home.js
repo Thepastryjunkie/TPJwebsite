@@ -1,6 +1,6 @@
 import { preference } from './settings.js';
 import { escape, link, icon, panel, empty } from './ui.js';
-import { samples, fixture, signIn } from './record-api.js';
+import { samples, ownerWrites, signIn } from './record-api.js';
 
 const shortcuts = [['shopping-bag','Orders','orders'],['package','Products','items'],['photo','Image Library','images'],['folders','Records','records'],['calendar-event','Calendar','calendar'],['bell','Needs attention','attention']];
 const days = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
@@ -33,7 +33,6 @@ export function home() {
     <div class="tpj-home-sprinkle-field" aria-hidden="true"></div><img class="tpj-art tpj-welcome" src="/pages/owner-next/images/brand/tpj-dashboard-welcome.png" alt="" aria-hidden="true">
     <div class="tpj-home-intro"><h1 id="tpj-home-greeting">Good ${greeting}, ${escape(preference('My account', 'Display name', 'Baker'))}!</h1><p class="mb-3">Here’s what’s cooking today.</p><div class="tpj-home-intro-actions">${link('orders','View orders','btn btn-primary')}${link('calendar','Open calendar','btn btn-outline-primary')}</div><p class="tpj-home-mode mb-0" id="tpj-home-mode" role="status">Owner records · Financial reporting unavailable</p></div>
   </section>
-<button class="btn btn-ghost-secondary btn-sm" id="tpj-home-refresh">Refresh</button>
   <div id="tpj-home-data">${connectedGrid({})}</div></div>`;
 }
 const count = n => Number.isSafeInteger(n) && n >= 0 ? String(n) : 'Unavailable';
@@ -90,36 +89,34 @@ function connectedGrid(data){
   const tickets=ops?.tickets;
   return `<div class="grid grid-bento tpj-home-grid">
     <section class="tpj-span-8 tpj-home-metrics" aria-label="Business overview">
-      ${metric('Net sales · month to date',value(cash(totals?.net_sales_cents)),'chart-bar','reports',totals?.incomplete?'Recorded evidence incomplete':'Verified sales unavailable','tpj-home-sales')}
+      ${metric('Net sales · month to date',value(cash(totals?.net_sales_cents)),'chart-bar','reports',totals?.incomplete?'Recorded evidence incomplete':totals?h.environment+' · verified evidence':'Verified sales unavailable','tpj-home-sales')}
       ${metric('Active orders',value(count(data.orders?.active)),'shopping-bag','orders',Number.isSafeInteger(data.orders?.scheduled)?data.orders.scheduled+' scheduled separately':'Unmarked active records')}
-      ${metric('Revenue balance',value(cash(balance?.cents)),'wallet','payments',balance?.statement_at?'Last confirmed · '+day(balance.statement_at.slice(0,10)):'No confirmed balance available')}
+      ${metric('Revenue balance',value(cash(balance?.cents)),'wallet','reports',balance?.statement_at?'Last confirmed · '+day(balance.statement_at.slice(0,10)):'No confirmed balance available')}
       ${metric('Needs attention',value(count(data.attention?.total)),'bell','attention',ac?'Unresolved action items':'Action queue unavailable','tpj-home-attention')}
     </section>
     <article class="card tpj-span-4 tpj-home-quick"><div class="card-body"><h2 class="card-title mb-1">Quick actions</h2><p class="text-secondary small mb-3">Create, plan and keep baking.</p><div class="tpj-home-shortcuts">${shortcuts.map(([glyph,label,id])=>link(id,icon(glyph)+'<span>'+escape(label)+'</span>','btn btn-outline-primary btn-animate-icon btn-animate-icon-pulse flex-column')).join('')}</div></div></article>
     ${chart('Order volume',volumes,null,'orders','tpj-span-7',dates.map(day),'Last seven UTC days · order requests',Boolean(validVolume))}
     ${chart('Net sales comparison',nowSales,pastSales,'reports','tpj-span-5',salesDates,'Latest seven matched days of equal reporting periods'+(totals?.incomplete||data.previous?.totals?.incomplete?' · incomplete evidence':''),Boolean(validSales))}
     ${connectedCard('Website traffic','reports','Share of recorded page loads · month to date','tpj-span-5',connectedTraffic(data.traffic))}
-    ${connectedCard('Upcoming schedule','calendar','Next seven days · active order history','tpj-span-4',rows(calendar,'No upcoming active order records.')+(Number.isSafeInteger(ops?.productionCount)?`<p class="small text-secondary mt-2 mb-0">${ops.productionCount} planned production tasks</p>`:''))}
+    ${connectedCard('Upcoming schedule','calendar','Next seven days · reservations and events','tpj-span-4',rows(calendar,'No upcoming reservations or events.')+(Number.isSafeInteger(ops?.productionCount)?`<p class="small text-secondary mt-2 mb-0">${ops.productionCount} planned production tasks</p>`:''))}
     ${connectedCard('Inventory health','inventory','Tracked stock · zero or negative quantity','tpj-span-3',inventory?`<strong class="tpj-home-summary-value">${low.length} out of stock</strong>${rows(low.map(s=>[s.name,`${s.quantity_milli/1000} ${s.unit||''}`,'Review']),inventory.length?'No out-of-stock records.':'No tracked stock records.')}${link('recipes','Recipe Manager →','btn btn-sm btn-ghost-primary mt-2')}`:status('Stock quantities unavailable.'))}
-    ${connectedCard('Recent activity','orders','Active order register','tpj-span-4',rows(activity,'No recorded activity.'))}
+    ${connectedCard('Recent activity','orders','Latest workspace changes','tpj-span-4',rows(activity,'No recorded activity.'))}
     ${connectedCard('Upcoming campaigns','seasonal','Draft and published campaigns','tpj-span-4',rows(campaigns,'No upcoming campaigns.'))}
     ${connectedCard('Event performance','events','Paid tickets and check-ins','tpj-span-4',tickets&&Number.isSafeInteger(tickets.issued)&&Number.isSafeInteger(tickets.checked_in)?`<strong class="tpj-home-summary-value">${tickets.issued} tickets issued</strong><p class="small text-secondary mb-2">${tickets.checked_in} checked in</p>${progress(tickets.checked_in,tickets.issued,'primary','Check-in share')}`:status('Ticket performance unavailable.'))}
   </div>`;
 }
 
 export function mountHome(main,api){
- const refresh=main.querySelector('#tpj-home-refresh'),mode=main.querySelector('#tpj-home-mode'),grid=main.querySelector('#tpj-home-data');
+ const mode=main.querySelector('#tpj-home-mode'),grid=main.querySelector('#tpj-home-data');
  async function read(){
-   refresh.disabled=true;
    try{
      const data=await api.summary();
      if(!grid.isConnected)return;
      grid.innerHTML=connectedGrid(data);
-     mode.textContent='Order history includes earlier tests. Sales and balances are withheld until verified.';
+     mode.textContent=(data.home?.environment==='sandbox'?'Sandbox sales only. ':'')+'Historical and owner-marked test orders are excluded.';
    }catch{mode.textContent='Order activity unavailable.';grid.innerHTML=connectedGrid({});}
-   finally{refresh.disabled=false;}
  }
- refresh.onclick=read;read();
+ read();
 }
 export function connectedSearch(api,names){
   panel('Global search','<input type="search" class="form-control mb-2" aria-label="Search" placeholder="Search workspaces and order history"><p class="small text-secondary" role="status" data-search-status>Type at least two characters to search order records.</p><div class="list-group" data-search-results></div>');

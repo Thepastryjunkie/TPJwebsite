@@ -1,5 +1,7 @@
+import {families,fontSearch} from './typefaces.js';
 import { escape } from './ui.js';
 import library from './designs.js';
+import {assetPicker} from './record-assets.js';
 export function element(kind, content = '') {
   return {
     kind,
@@ -16,7 +18,7 @@ export function element(kind, content = '') {
     ),
   };
 }
-export function inspectLayers(host, block, device, selected, change, focus) {
+export function inspectLayers(host, block, device, selected, change, focus, media) {
   const el = document.createElement('section');
   host.append(el);
   const all = block.elements,
@@ -51,6 +53,7 @@ export function inspectLayers(host, block, device, selected, change, focus) {
         },
         el.querySelector('[data-insert-layer]'),
       );
+  if(media&&all.length<32){const photos=document.createElement('details');photos.innerHTML='<summary>Insert photo layer</summary><div></div>';el.append(photos);assetPicker(photos.lastElementChild,media,r=>{if(!/^(gallery-[1-9][0-9]*|[a-f0-9-]{36})$/.test(r.id))return;const l=element('image',r.name.slice(0,240));l.assetId=r.id;l.alt=r.name.slice(0,200);l.fit='cover';l.focalX=50;l.focalY=50;all.push(l);commit(l.id);});}
   if (!layer) return;
   if (all.length > 1) {
     const picker = document.createElement('details');
@@ -202,6 +205,7 @@ export function inspectLayers(host, block, device, selected, change, focus) {
   if (layer.kind === 'icon') field('content', 'Symbol', Object.keys(library.icons), layer.content);
   if (layer.kind === 'art') field('content', 'Artwork', Object.keys(library.art), layer.content);
   if (layer.kind === 'button') field('link', 'Destination', 'text', layer.link);
+  if(layer.kind==='image'){field('alt','Image description','text',layer.alt||'');field('fit','Fit',['cover','contain'],layer.fit||'cover');field('focalX','Horizontal focal point %',[0,100],layer.focalX??50);field('focalY','Vertical focal point %',[0,100],layer.focalY??50);field('zoom','Photo zoom %',[100,300],layer.zoom??100);}
   for (const [key, label, min, max] of [
     ['x', 'Left %', 0, 100 - pos.w],
     ['y', 'Top %', 0, 100 - pos.h],
@@ -226,6 +230,14 @@ export function inspectLayers(host, block, device, selected, change, focus) {
       layer.deviceStyles?.[device]?.fontSize ?? layer.size,
       (v) => (override().fontSize = v),
     );
+    field('font','Typeface',['system','Georgia',...families],layer.font||'system');
+    fontSearch(grid.querySelector('[data-layer-field=font]'));
+    field('lineHeight','Line height %',[80,240],layer.lineHeight??110);
+    field('spacing','Spacing (tenths of a pixel)',[-50,200],layer.spacing??0);
+    field('transform','Case',['none','uppercase','lowercase','capitalize'],layer.transform||'none');
+    for(const key of ['italic','underline','strike']){
+      field(key,key==='strike'?'Strikethrough':key[0].toUpperCase()+key.slice(1),['Off','On'],layer[key]?'On':'Off',v=>{layer[key]=v==='On'});
+    }
     field('align', 'Alignment', ['left', 'center', 'right'], layer.align);
     field(
       'weight',
@@ -245,6 +257,8 @@ export function inspectLayers(host, block, device, selected, change, focus) {
       field('gradientAngle', 'Angle', [0, 360], layer.gradientAngle ?? 0);
     }
   }
+  field('shadow','Shadow',['none','soft','lifted','glow','outline'],layer.shadow||'none');
+  field('padding','Padding',[0,48],layer.padding??0);
   field('radius', 'Radius', [0, 200], layer.radius || 0);
   field('borderWidth', 'Stroke', [0, 12], layer.borderWidth || 0);
   field('borderColor', 'Stroke color', 'color', layer.borderColor || layer.color);

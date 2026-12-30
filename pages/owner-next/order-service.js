@@ -35,10 +35,16 @@ export function documents(root,packet){
 }
 export async function orderService(root,packet,client,reload){
  const r=packet.order,host=root.querySelector('[data-service]'),alive=()=>host.isConnected;
- if(packet.management?.archivedAt||packet.management?.isTest||packet.offers.some(o=>o.environment!=='production')){
-   host.textContent='Archived, test or non-production records are available for review only here.';return;
+ if(packet.management?.archivedAt||packet.management?.isTest){
+   host.textContent='Archived or test records are available for review only here.';return;
  }
  controls(host);
+ const quoteHistory=document.createElement('section');
+ quoteHistory.className='card card-body mb-3';
+ quoteHistory.innerHTML='<h3>Inquiry & quote history</h3>'+
+ (packet.offers?.length?`<div class="list-group list-group-flush">${packet.offers.map((offer,i)=>`<div class="list-group-item"><strong>${h(offer.status==='CLOSED'?'Closed':offer.status==='SIGNED'?'Signed':'Open')} quote ${i+1}</strong><div>${h(offer.snapshot?.change?'Change order':'Original order')} · ${h(offer.fulfillmentDate||offer.snapshot?.fulfillment?.date||'')}</div><div>Quoted ${h((offer.totalCents/100).toFixed(2).replace(/\.00$/,''))}</div></div>`).join('')}</div>`:'<p class="text-secondary">No saved quotes or agreements yet.</p>')+
+ (packet.events?.length?`<details class="mt-2"><summary>Technical and activity history</summary><div class="list-group list-group-flush">${packet.events.map(e=>`<div class="list-group-item"><small class="text-secondary">${h(e.created_at)}</small><div>${h(e.event_type)}</div>${e.details_json&&e.details_json!=='{}'?`<pre class="mb-0">${h(e.details_json)}</pre>`:''}</div>`).join('')}</div></details>`:'');
+ host.append(quoteHistory);
  const output=host.querySelector('output');
  const api=async(path,options)=>{
    if(!alive())throw Error('Reopen the order.');
@@ -76,8 +82,8 @@ export async function orderService(root,packet,client,reload){
  try{
    const [status,data,business]=await Promise.all([api('/api/admin/workflow/status'),api('/api/admin/workflow/requests/'+r.id),client('config')]);
    if(!alive())return;
-   if(status.environment!=='production'||data.offers.some(o=>o.environment!=='production'))throw Error('Production approvals unavailable. Check payment configuration.');
-   approval(pane,r,status,data,business,api,reload,alive);
+   if(!['production','sandbox'].includes(status.environment)||data.offers.some(o=>o.environment!==status.environment))throw Error('Approval and payment environments differ. Review the saved agreement.');
+   approval(pane,r,status,data,business,api,reload,alive,()=>client('stock'));
    await window.TPJOrderChanges.mount(host,packet,business,api,reload);
  }catch(error){pane.textContent=error.message;}
 }

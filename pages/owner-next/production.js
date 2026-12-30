@@ -50,7 +50,7 @@ function overview(host, members, shifts) {
     const values = [
       ['Recorded hours', hours(rows)],
       ['Recorded labor cost', cash(rows.reduce((n, s) => n + shiftCost(s), 0))],
-      ['Active members', members.length],
+      ['Active members', members.filter(m=>m.active!==0).length],
       ['Order-linked hours', hours(rows.filter((s) => s.order_ref))],
     ];
     const daily = days.map((d) =>
@@ -78,7 +78,7 @@ function overview(host, members, shifts) {
               shiftTable(rows.slice(0, 5)),
           )
         : '<p class="text-secondary">No recorded shifts this week.</p>') +
-      '<p class="form-hint">Based on the latest 200 shifts. Timers track production separately.</p>';
+      '<p class="form-hint">Based on shifts in the selected history period. Timers track production separately.</p>';
   };
   picker.onchange();
 }
@@ -88,11 +88,12 @@ export async function production(main, api) {
     source,
     offset;
   const q = (s) => main.querySelector(s);
+  const currentDay=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Chicago'}).format(new Date());let from=new Date(Date.parse(currentDay)-92*86400000).toISOString().slice(0,10),through=currentDay;
   async function load() {
     main.innerHTML =
       '<span role="status" class="spinner-border"></span> Loading production records';
     try {
-      data = await api('production');
+      const [production,history]=await Promise.all([api('production'),api.laborPeriod(from,through)]);data={...production,members:history.members,shifts:history.shifts};
       offset = data.now - Date.now();
       if (main.isConnected) draw();
     } catch (e) {
@@ -101,14 +102,14 @@ export async function production(main, api) {
     }
   }
   async function write(payload, endpoint = 'production') {
-    if(!api.local)return;
+    if(!api.canCreate)return;
     const host = q('[data-body]');
     host.inert = true;
     try {
       await api(endpoint, payload);
       if (main.isConnected) {
         await load();
-        toast('Local record saved');
+        toast('Record saved');
       }
     } catch (e) {
       q('[role=alert]').textContent = e.message;
@@ -118,7 +119,7 @@ export async function production(main, api) {
   }
   function draw() {
     renderTab();
-    if(api.local===false){
+    if(api.canCreate===false){
       main.querySelectorAll('form button.btn-primary,[data-job]').forEach(b=>b.disabled=true);
       q('[role=alert]').textContent='Owner service · Time and cost records are read only.';
     }
@@ -136,7 +137,7 @@ export async function production(main, api) {
     );
     const body = q('[data-body]'),
       { sessions, members, recipes, policy, sources, shifts } = data;
-    const people = members
+    const people = members.filter(m=>m.active===1)
       .map((m) => option(m.id, m.name + ' · ' + cash(m.hourly_cents) + '/hr'))
       .join('');
     const refs = sources.map((s) => option(s.id, s.label + ' · ' + s.source)).join('');
@@ -220,15 +221,15 @@ export async function production(main, api) {
       body.innerHTML = columns(
         panel(
           'Add team member',
-          `<form>${input('name', 'Full name', 'required maxlength="120"')}${input('role', 'Role', 'maxlength="100"')}${select('kind', 'Member type', ['Staff', 'Owner', 'Volunteer'].map((x) => option(x, x)).join(''))}${input('rate', 'Hourly rate ($)', money + ' required')}${submit('Add member')}</form>`,
+          `<form>${input('name', 'Full name', 'required maxlength="120"')}${input('role', 'Role', 'maxlength="100"')}${input('email','Contact email','type="email" maxlength="254"')}${input('phone','Contact phone','type="tel" maxlength="40"')}${select('kind', 'Member type', ['Staff', 'Owner', 'Volunteer'].map((x) => option(x, x)).join(''))}${input('rate', 'Hourly rate ($)', money + ' required')}${submit('Add member')}</form>`,
         ),
         panel(
-          'Active directory',
+          'Team directory',
           members.length
             ? members
                 .map(
                   (m, i) =>
-                    `<button class="btn btn-ghost-secondary text-start w-100 mb-2" data-member="${i}"><span class="avatar bg-pink-lt me-2">${esc(m.name.slice(0, 2).toUpperCase())}</span><span class="me-auto text-break">${esc(m.name)}<small class="d-block text-secondary">${esc(m.role || m.kind)}</small></span><span class="status status-green">Active</span></button>`,
+                    `<button class="btn btn-ghost-secondary text-start w-100 mb-2" data-member="${i}"><span class="avatar bg-pink-lt me-2">${esc(m.name.slice(0, 2).toUpperCase())}</span><span class="me-auto text-break">${esc(m.name)}<small class="d-block text-secondary">${esc(m.role || m.kind)}${m.active?'':' · Retired'}</small></span><span class="status status-green">Active</span></button>`,
                 )
                 .join('')
             : 'No saved team members.',
@@ -239,11 +240,12 @@ export async function production(main, api) {
           (btn.onclick = () => {
             const m = members[btn.dataset.member],
               entries = shifts.filter((x) => x.member_id === m.id);
-            drawer(
+            const panelView=drawer(
               esc(m.name),
-              `<div class="subheader">${esc(m.kind)} · ${esc(m.role)}</div><h3>${cash(m.hourly_cents)} per hour</h3>${entries.length ? shiftTable(entries) : 'No recorded hours.'}`,
+              `<form data-member-editor>${input('name','Full name','required maxlength="120"',m.name)}${input('role','Role','maxlength="100"',m.role)}${input('email','Contact email','type="email" maxlength="254"',m.email)}${input('phone','Contact phone','type="tel" maxlength="40"',m.phone)}${select('kind','Member type',['Staff','Owner','Volunteer'].map(x=>option(x,x)).join(''))}${input('rate','Hourly rate ($)',money+' required',m.hourly_cents/100)}<label class="form-check"><input name="active" class="form-check-input" type="checkbox" ${m.active?'checked':''}> Active member</label><p class="small text-secondary">Retiring a member preserves prior hours, rates, and costs. New rates apply only to new shifts.</p><output role="alert" class="text-danger"></output>${submit('Save member')}</form>${entries.length ? shiftTable(entries) : 'No recorded hours.'}`,
               true,
             );
+            const form=document.querySelector('[data-member-editor]');form.elements.kind.value=m.kind;form.onsubmit=async e=>{e.preventDefault();if(!form.reportValidity())return;if(!form.elements.active.checked&&m.active&&!confirm('Retire this member while preserving prior recorded shifts?'))return;const v=Object.fromEntries(new FormData(form));form.inert=true;try{await api('labor',{action:'member',id:m.id,version:m.version,name:v.name,role:v.role,email:v.email,phone:v.phone,kind:v.kind,rate:price(v.rate),active:!!v.active});panelView.hide();await load();toast('Team member saved');}catch(e){form.querySelector('output').textContent=e.message;}finally{form.inert=false;}};
           }),
       );
       q('form').onsubmit = (e) => {
@@ -278,9 +280,10 @@ export async function production(main, api) {
         ),
         panel(
           'Recent shifts',
-          '<input class="form-control mb-3" type="search" data-filter-shift placeholder="Member, date or order" aria-label="Filter shifts"><div data-entries></div>',
+          `<label class="form-label">Period start<input class="form-control" type="date" data-labor-from value="${from}"></label><label class="form-label">Period end<input class="form-control" type="date" data-labor-through value="${through}"></label><button class="btn mb-3" data-labor-history>Show period (up to 93 days)</button><input class="form-control mb-3" type="search" data-filter-shift placeholder="Member, date or order" aria-label="Filter shifts"><div data-entries></div>`,
         ),
       );
+      q('[data-labor-history]').onclick=async()=>{const a=q('[data-labor-from]').value,b=q('[data-labor-through]').value;if(!a||!b||a>b||Date.parse(b)-Date.parse(a)>92*86400000){q('[role=alert]').textContent='Choose up to 93 days.';return;}from=a;through=b;await load();};
       const search = q('[data-filter-shift]');
       search.oninput = () => {
         q('[data-entries]').innerHTML = shiftTable(

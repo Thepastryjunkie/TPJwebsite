@@ -1,5 +1,6 @@
+import {families,fontSearch} from './typefaces.js';
 import { estimate } from './costing.js';
-import { fixture, download } from './record-api.js';
+import { ownerWrites, download } from './record-api.js';
 import { escape } from './ui.js';
 import { assetPicker } from './record-assets.js';
 import { art } from './catalog-art.js';
@@ -8,6 +9,7 @@ const itemScope = (id) => 'item:' + (/^(product|treat):/.test(id) ? id : 'custom
 
 import { productDesign } from './product-design.js';
 const fonts = {
+  ...Object.fromEntries(families.map(f=>[f,f])),
   sans: 'Arial',
   serif: 'Georgia',
   poppins: 'Poppins',
@@ -33,9 +35,9 @@ export function titleStyle(store, product, id, view = 'card', element = 'title')
 
 export async function catalog(session) {
   const { api } = session;
-    const base = await api('config');
+    const base = await api('ownerCatalog');
 
-  let savedSales = [];
+  let savedSales = [],savedCampaigns=[],builderRecords=null;
   let salesError = '';
 
   try {
@@ -46,6 +48,7 @@ export async function catalog(session) {
     }
 
     savedSales = saleData.sales;
+    const [campaignData,builderData]=await Promise.all([api('campaigns'),api('builderAdmin')]);savedCampaigns=campaignData.campaigns||[];builderRecords=builderData;
   } catch (error) {
     if (/Access denied/.test(error.message)) throw error;
     salesError = error.message;
@@ -56,11 +59,11 @@ export async function catalog(session) {
     view = 'card',
     element = 'title',
     selected;
-  const categories = () =>
-    Object.entries(config.names)
-      .filter(([k]) => k.startsWith('category:'))
-      .map(([k, v]) => [k.slice(9), v])
-      .concat(Object.entries(config.menuSections || {}));
+  const categories = () => {
+    const entries=Object.entries(config.names).filter(([k])=>k.startsWith('category:')).map(([k,v])=>[k.slice(9),v]).concat(Object.entries(config.menuSections||{}));
+    const rank=new Map((config.categoryOrder||[]).map((key,i)=>[key,i]));
+    return entries.sort((a,b)=>(rank.get(a[0])??Infinity)-(rank.get(b[0])??Infinity));
+  };
   const custom = () =>
     Object.entries(config.customProducts || {}).filter(
       ([id]) => !(config.deletedItems || []).includes('custom:' + id),
@@ -110,6 +113,7 @@ changed();refreshDesign?.();
           name: details.name || config.names[id] || label,
           category: details.category || (treat ? 'chocolate' : group),
           description: details.description,
+          nutrition:details.nutrition,
           image: details.image || art[id]?.[0],
           packs,
           price: values.length ? Math.min(...values) : config.extraTreats?.[group]?.price,
@@ -126,6 +130,7 @@ changed();refreshDesign?.();
     }).filter(Boolean);
   }
   function productStatus(key,p) {
+    if(config.productStates?.[key]==='Archived')return 'Archived';
     if(config.removed?.includes(key))return config.productStates?.[key]==='Archived'?'Archived':'Hidden';
     if(config.productStates?.[key]==='Draft')return 'Draft';
     if(config.disabled?.includes(key))return config.productStates?.[key]==='Unavailable'?'Unavailable':'Sold out';
@@ -185,7 +190,7 @@ changed();refreshDesign?.();
         categoryId:p.category,
         category: names.get(p.category) || 'Unassigned',
         seasonal: p.channel === 'seasonal',
-        sale: productPromotions('custom:' + id, []).length > 0,
+        sale: p.channel==='sale'||productPromotions('custom:' + id, []).length > 0,
         promotions: productPromotions('custom:' + id, []),
         status: productStatus('custom:'+id,p),
         schedule:p.preorder?p.preorder.start+' – '+p.preorder.end:'',
@@ -210,6 +215,14 @@ changed();refreshDesign?.();
         })),
       );
   }
+  function crossChannelRows(){
+    const names=new Map(categories()),all=rows(),offerStatus=r=>r.archived_at?'Archived':r.state==='draft'?'Draft':r.closed_at||r.state==='closed'?'Closed':Date.parse(r.ends_at)<=Date.now()?'Ended':Date.parse(r.starts_at)>Date.now()?'Scheduled':'Available';
+    const offerPhotos=(id,image)=>image?displayPhotos(id,image):[];
+    const individual=savedSales.filter(r=>!r.campaign_id).map(r=>({id:'sale:'+r.id,kind:'sale',offerId:r.id,name:r.offer_name||r.category+' · '+r.pack_size,categoryId:r.display_category||r.category,category:names.get(r.display_category||r.category)||'Unassigned',price:r.price_cents/100,photos:offerPhotos('sale:'+r.id,r.image),sizes:'Promotion · '+r.pack_size+' units',sale:true,status:offerStatus(r),schedule:r.starts_at+' – '+r.ends_at}));
+    const seasonal=savedCampaigns.map(r=>({id:'campaign:'+r.id,kind:'campaign',offerId:r.id,name:r.name,categoryId:r.display_category||'',category:names.get(r.display_category)||'Unassigned',price:r.rule?.mode==='price'?r.rule.amount/100:null,photos:offerPhotos('campaign:'+r.id,r.image),sizes:'Campaign · '+(r.rule?.mode||'regular')+' pricing',seasonal:true,status:offerStatus(r),schedule:r.starts_at+' – '+r.ends_at}));
+    const builder=(builderRecords?.products||[]).filter(p=>p.catalogState!=='deleted').map(p=>({id:'builder:'+p.id,kind:'builder',name:p.name,categoryId:p.classification||'builder-'+p.shape,category:'Builder · '+(new Map(builderRecords.categories).get(p.classification)||p.shape),price:p.standardCents/100,photos:offerPhotos('builder:'+p.id,p.image),sizes:p.tallAvailable?'Standard / Tall':'Standard',status:p.catalogState==='archived'?'Archived':p.enabled?'Available':'Sold out'}));
+    return [...all,...individual,...seasonal,...builder];
+  }
   function createCategory(name){name=String(name||'').trim();if(!name||name.length>100||categories().some(([,label])=>label.toLowerCase()===name.toLowerCase()))throw Error('Enter a unique category name.');const id='section-'+crypto.randomUUID().replaceAll('-','');(config.menuSections||={})[id]=name;changed();return id;}
   function categoryParent(id){return config.categoryParents?.[id]||'';}
   function setCategoryParent(id,parent){
@@ -232,12 +245,20 @@ changed();refreshDesign?.();
       const removed=new Set(config.removed||[]);
       if(removed.has(key))removed.delete(key);
       else {
-        if(Object.values(config.categoryParents||{}).includes(id)||rows().some(p=>p.categoryId===id)){archive.textContent='Move products and subcategories before archiving';return;}
+        if(Object.values(config.categoryParents||{}).includes(id)||crossChannelRows().some(p=>p.categoryId===id&&p.status!=='Archived')){archive.textContent='Move products and subcategories before archiving';return;}
         removed.add(key);
       }
       config.removed=[...removed];changed();display();
     };
     display();root.append(archive);
+    const hide=document.createElement('button');hide.type='button';hide.className='btn btn-outline-secondary mb-3 ms-2';const hideLabel=()=>hide.textContent=config.disabled?.includes(key)?'Show category':'Hide category';hide.onclick=()=>{const set=new Set(config.disabled||[]);if(set.has(key))set.delete(key);else set.add(key);config.disabled=[...set];changed();hideLabel();};hideLabel();root.append(hide);
+    const orderControls=document.createElement('div');orderControls.className='btn-list mb-3';
+    orderControls.innerHTML='<button type="button" class="btn btn-outline-secondary" data-earlier>Move earlier</button><button type="button" class="btn btn-outline-secondary" data-later>Move later</button><output role="status"></output>';
+    root.append(orderControls);
+    const refreshOrder=()=>{const ids=categories().map(([key])=>key),i=ids.indexOf(id);orderControls.querySelector('[data-earlier]').disabled=i<=0;orderControls.querySelector('[data-later]').disabled=i<0||i===ids.length-1;orderControls.querySelector('output').textContent=`Display position ${i+1} of ${ids.length}. Save and publish to update the Menu.`;};
+    const shift=delta=>{const ids=categories().map(([key])=>key),i=ids.indexOf(id),j=i+delta;if(i<0||j<0||j>=ids.length)return;[ids[i],ids[j]]=[ids[j],ids[i]];config.categoryOrder=ids;changed();refreshOrder();};
+    orderControls.querySelector('[data-earlier]').onclick=()=>shift(-1);orderControls.querySelector('[data-later]').onclick=()=>shift(1);refreshOrder();
+
     const holder=document.createElement('div');holder.innerHTML=`<div class="row g-2 mb-3"><label class="col-md-6 form-label">Category type<select class="form-select" data-category-kind><option value="main">Main category</option><option value="sub">Subcategory</option></select></label><label class="col-md-6 form-label" data-parent-label>Parent (main or nested) category<select class="form-select" data-parent-choice></select></label></div><p class="text-secondary">A main category has no parent. A subcategory appears underneath its selected parent. This hierarchy currently organizes management records.</p><h3>Assign or move products</h3><p class="text-secondary">Select products and choose their destination. Existing records, photographs and prices are retained.</p><input class="form-control mb-2" type="search" data-category-search placeholder="Search products"><div data-category-products class="list-group list-group-flush mb-2" style="max-height:360px;overflow:auto"></div><label class="form-label">Move selected products to<select class="form-select" data-move-category></select></label><button type="button" class="btn btn-outline-primary" data-apply-category>Apply assignments</button><output role="status" data-category-message class="d-block mt-2"></output>`;root.append(holder);
     const q=s=>holder.querySelector(s),kind=q('[data-category-kind]'),sel=q('[data-parent-choice]'),move=q('[data-move-category]'),chosen=new Set();
     const isDescendant=key=>{let cursor=key;while(cursor){if(cursor===id)return true;cursor=categoryParent(cursor);}return false;};
@@ -246,12 +267,12 @@ changed();refreshDesign?.();
     kind.value=categoryParent(id)?'sub':'main';sel.value=categoryParent(id);q('[data-parent-label]').hidden=kind.value==='main';
     const applyParent=()=>{q('[data-parent-label]').hidden=kind.value==='main';sel.required=kind.value==='sub';if(kind.value==='sub'&&!sel.value){sel.setCustomValidity('Select a parent category.');return;}try{setCategoryParent(id,kind.value==='main'?'':sel.value);sel.setCustomValidity('');}catch(e){sel.setCustomValidity(e.message);sel.reportValidity();}};kind.onchange=sel.onchange=applyParent;
     function draw(){const search=q('[data-category-search]').value.toLowerCase();q('[data-category-products]').replaceChildren();for(const p of rows().filter(p=>[p.name,p.category].join(' ').toLowerCase().includes(search))){const row=document.createElement('label');row.className='list-group-item d-flex align-items-center gap-2';const check=document.createElement('input');check.type='checkbox';check.className='form-check-input';check.checked=chosen.has(p.id);check.onchange=()=>check.checked?chosen.add(p.id):chosen.delete(p.id);row.append(check);const title=document.createElement('span');title.className='flex-fill';title.textContent=p.name+' · '+p.category;row.append(title);q('[data-category-products]').append(row);}}
-    root.applySelected=()=>{if(chosen.size){q('[data-apply-category]').click();if(chosen.size)throw Error(q('[data-category-message]').textContent);}};q('[data-category-search]').oninput=draw;q('[data-apply-category]').onclick=()=>{try{if(!chosen.size)throw Error('Select at least one product.');if(!move.value&&[...chosen].some(k=>/^(product|treat):/.test(k)))throw Error('Built-in products must be moved to an existing category.');for(const k of chosen)setProductCategory(k,move.value);q('[data-category-message]').textContent=chosen.size+' assignments updated. Save catalog to keep them.';chosen.clear();draw();}catch(e){q('[data-category-message]').textContent=e.message;}};draw();
+    root.applySelected=()=>{if(chosen.size){q('[data-apply-category]').click();if(chosen.size)throw Error(q('[data-category-message]').textContent);}};q('[data-category-search]').oninput=draw;q('[data-apply-category]').onclick=()=>{try{if(!chosen.size)throw Error('Select at least one product.');if(!move.value&&[...chosen].some(k=>/^(product|treat):/.test(k)))throw Error('Built-in products must be moved to an existing category.');if(move.value&&config.removed?.includes('category:'+move.value))throw Error('Restore the destination category first.');for(const k of chosen)setProductCategory(k,move.value);q('[data-category-message]').textContent=chosen.size+' assignments updated. Save catalog to keep them.';chosen.clear();draw();}catch(e){q('[data-category-message]').textContent=e.message;}};draw();
   }
   function manageProduct(root){
     const builtin=builtins().find(r=>r.id===selected),p=builtin||config.customProducts[selected];
     const key=builtin?selected:'custom:'+selected;
-    connectedProductEditor(root,{p,builtin,key,config,categories:categories(),library:session.media,changed,write:(k,v)=>{p[k]=v;if(builtin)((config.productPresentation||={})[selected]||={})[k]=v;},duplicate:()=>{const id='item-'+crypto.randomUUID();if(pendingCopy||!base.targets.some(([k])=>k===key)||config.removed?.includes(key))throw Error('Save or restore this product before duplicating.');
+    connectedProductEditor(root,{p,builtin,key,config,categories:categories().filter(([id])=>!config.removed?.includes('category:'+id)),library:session.media,changed,write:(k,v)=>{p[k]=v;if(builtin)((config.productPresentation||={})[selected]||={})[k]=v;},duplicate:()=>{const id='item-'+crypto.randomUUID();if(pendingCopy||!base.targets.some(([k])=>k===key)||config.removed?.includes(key))throw Error('Save or restore this product before duplicating.');
     if(builtin){
       const [type,group,variant]=key.split(':'),treat=type==='treat',name=p.name.slice(0,92)+' (copy)';
       const dest=treat?'treat:'+id:'product:'+group+':'+id;
@@ -270,13 +291,13 @@ changed();refreshDesign?.();
     delete copy.sku;
     if(copy.variantFamily){copy.variantFamily.id='vf-'+crypto.randomUUID().replaceAll('-','');}
     const dest='custom:'+id;
-    (config.productStates||={})[dest]='Draft';
+    (config.productStates||={})[dest]='Draft';config.disabled=[...new Set([...(config.disabled||[]),dest])];
     if(config.profiles?.[key])config.profiles[dest]=structuredClone(config.profiles[key]);
     if(config.productFulfillment?.[key])config.productFulfillment[dest]=config.productFulfillment[key];
     if(config.productOrdering?.published?.[selected])(config.productOrdering.drafts||={})[id]=structuredClone(config.productOrdering.published[selected]);
-    copy.name=(copy.name+' (copy)').slice(0,150);copy.visible=false;(config.customProducts||={})[id]=copy;const photos=associatedPhotoPaths(key,p.image);if(photos.length)(config.productPhotos||={})[dest]=photos.slice(0,30);changed();return id;},onDuplicate:id=>{choose(id);manageProduct(root);}});
+    copy.name=(copy.name+' (copy)').slice(0,150);copy.visible=false;(config.customProducts||={})[id]=copy;const photos=associatedPhotoPaths(key,p.image);if(photos.length)(config.productPhotos||={})[dest]=photos.slice(0,30);changed();return id;},onDuplicate:id=>{choose(id);manageProduct(root);},onDelete:async()=>{if(!confirm('Permanently retire this archived product identity? Historical orders and recipes remain recorded. It cannot be restored.'))return;const old=structuredClone(config);try{config.removed=[...new Set([...(config.removed||[]),key])];config.deletedItems=[...new Set([...(config.deletedItems||[]),key])];changed();await save();window.dispatchEvent(new Event('hashchange'));}catch(e){config=old;throw e;}}});
     const output=root.querySelector('[data-material-cost]');
-    if(!fixture||!output)return;
+    if(!ownerWrites||!output)return;
     output.textContent='Checking recipe assignments…';
     api('recipes').then(({recipes,stock,recipeTargets})=>{
       if(!output.isConnected)return;
@@ -314,12 +335,13 @@ changed();refreshDesign?.();
       variants().some(([, v]) => !Number.isSafeInteger(v) || v < 1)
     )
       throw Error('Check all names and prices.');
-    const result = await api('config', { version, config,...pendingCopy });
+    const result = await api('ownerCatalog', { version,baseVersion:base.baseVersion, config,...pendingCopy });
     pendingCopy=null;
     config = result.config;
     version = result.version;
+    base.baseVersion = result.baseVersion;
     session.dirty = false;
-    session.report('Catalog saved locally · Version ' + version);
+    session.report('Catalog saved · Version ' + version);
   }
   function field(host, key, price) {
     const source = price
@@ -484,6 +506,7 @@ cascade.querySelector('[data-cascade]').innerHTML=values.map(([path,values])=>`<
 }
 lineage();
 q('[data-font]').value = current.font || '';
+    fontSearch(q('[data-font]'));
     q('[data-text-layer]').value = element;
     q('[data-text-layer]').onchange = (e) => {
       element = e.target.value;
@@ -573,14 +596,14 @@ lineage();
   }
   return {
     priceList,
-    rows,
+    rows,crossChannelRows,
     get salesError() {
       return salesError;
     },
     categories,
     createCategory,
     categoryParent,
-    categoryArchived:id=>config.removed?.includes('category:'+id),
+    categoryArchived:id=>config.removed?.includes('category:'+id),categoryHidden:id=>config.disabled?.includes('category:'+id),
     setCategoryParent,
     manageCategory,
     manageProduct,
@@ -593,6 +616,8 @@ lineage();
     get current() {
       return builtins().find((r) => r.id === selected) || config.customProducts[selected];
     },
+    publishPrices:async()=>{if(session.dirty)throw Error("Save the catalog before publishing prices.");return api("ownerCatalog",{version,baseVersion:base.baseVersion,publishCatalog:true,publishStudio:true});},
+    restore:async revision=>api('ownerCatalog',{version,baseVersion:base.baseVersion,restore:revision}),
     recover: () => download({ config, version }),
     get version() {
       return version;
@@ -601,11 +626,29 @@ lineage();
 }
 
 export function catalogActions(host, model, after) {
-  if (!fixture) return;
+  if (!ownerWrites) return;
   const actions = document.createElement('div');
   actions.className = 'btn-list my-2';
   actions.innerHTML =
-    '<button class="btn btn-primary" data-save-product>Save catalog</button><button class="btn" data-recover>Recovery copy</button><output role="alert"></output>';
+    '<button class="btn btn-primary" data-save-product>Save owner catalog</button><button class="btn" data-recover>Recovery copy</button><output role="alert"></output>';
+  if(model.version>1){
+    const restore=document.createElement('button');
+    restore.className='btn';restore.textContent='Restore earlier catalog';
+    restore.onclick=async()=>{
+      const value=prompt('Catalog revision to restore (1 to '+(model.version-1)+')');
+      if(!value||!confirm('Restore this entire owner catalog as a new revision?'))return;
+      try{await model.restore(Number(value));location.reload()}catch(e){actions.querySelector('output').textContent=e.message}
+    };
+    actions.append(restore);
+  }
+  const publish=document.createElement('button');
+  publish.type='button';publish.className='btn btn-outline-primary';publish.textContent='Publish saved catalog';
+  publish.onclick=async()=>{
+    if(!confirm('Publish the saved catalog, including all saved styles, package rules, product details, availability and pack prices?'))return;
+    host.inert=true;
+    try{await model.publishPrices();location.reload();}catch(e){actions.querySelector('output').textContent=e.message;}finally{host.inert=false;}
+  };
+  actions.append(publish);publish.disabled=!model.version;
   host.append(actions);
   actions.querySelector('[data-recover]').onclick = model.recover;
   actions.querySelector('[data-save-product]').onclick = async () => {
@@ -613,7 +656,7 @@ export function catalogActions(host, model, after) {
     host.inert = true;
     try {
       host.applySelected?.();
-      await model.save();
+      await model.save();publish.disabled=false;
       after();
     } catch (error) {
       actions.querySelector('output').textContent = error.message;

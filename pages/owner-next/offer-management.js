@@ -24,14 +24,14 @@ const option = (v, n, selected) =>
   `<option value="${esc(v)}" ${String(v) === String(selected) ? 'selected' : ''}>${esc(n)}</option>`;
 const field = (label, name, value = '', attrs = '') =>
   `<label class="form-label">${label}<input name="${name}" value="${esc(value)}" class="form-control" ${attrs}></label>`;
-export async function offerManagement(main, api, seasonal, back) {
+export async function offerManagement(main, api, seasonal, back, initialId=null) {
   const endpoint = seasonal ? 'campaigns' : 'sales',
     label = seasonal ? 'Seasonal campaigns' : 'Sale offers';
   let data;
   main.innerHTML = `<h1>${label}</h1><div class="spinner-border" role="status" aria-label="Loading"></div>`;
   try {
     data = await api(endpoint);
-    if (main.isConnected) draw();
+    if (main.isConnected) {const row=initialId&&rows().find(r=>r.id===initialId);if(row)edit(row);else draw();}
   } catch (e) {
     main.innerHTML = `<h1>${label}</h1><p role="alert">${esc(e.message)}</p><button class="btn" data-back>Back</button>`;
     main.querySelector('[data-back]').onclick = back;
@@ -128,6 +128,7 @@ export async function offerManagement(main, api, seasonal, back) {
   }
   function edit(r) {
     main.onclick = null;
+    if(r&&(r.archived_at||(seasonal?r.state!=='draft':state(r)!=='Scheduled'||r.requested_packs))){draw();main.querySelector('[data-error]').textContent='This saved offer is historical or published. Its accepted prices are protected.';return;}
     let image = r?.image || '',
       chosen = new Set(seasonal && r ? JSON.parse(r.variants) : []);
     const variants = data.variants || [],
@@ -144,9 +145,9 @@ export async function offerManagement(main, api, seasonal, back) {
             .join(
               '',
             )}</select></label>${field('Price or discount', 'discount', r?.rule?.amount ? r.rule.amount / 100 : '', 'type="number" min=".01" step=".01"')}<div class="row g-2"><div class="col-md">${field('Order limit', 'orderLimit', r?.rule?.orderLimit, 'type="number" min="1"')}</div><div class="col-md">${field('Units per order', 'perOrder', r?.rule?.perOrder, 'type="number" min="1"')}</div><div class="col-md">${field('Promotional claim limit ($)', 'valueLimit', r?.rule?.valueLimit ? r.rule.valueLimit / 100 : '', 'type="number" min=".01" step=".01"')}</div></div><div class="alert alert-warning mt-2" role="note">
-  <strong>Current allowance behavior</strong>
-  <div>Limits currently count submitted requests, including unpaid orders. Value excludes extras and fees.</div>
-  <div class="mt-1">Paid customer allowances and cancellation restoration are pending system integration.</div>
+  <strong>Current claim accounting</strong>
+  <div>Recorded limits count submitted requests, including unpaid orders. Value excludes extras and fees.</div>
+  <div class="mt-1">Paid-only allowances, cancellation restoration and partial-refund restoration require verified private-staging workflows and are not locally represented as complete.</div>
 </div><h3 class="mt-3">Eligible products and pack sizes</h3><p>Category selections include subcategories. Changing the scope replaces the selection. Mixed packs share their pack price. New products added later require a new selection.</p><input class="form-control mb-2" type="search" placeholder="Find a product or pack" aria-label="Find a product or pack" data-find-target><output class="form-hint" data-selection></output><label class="form-label">Select products<select name="scope" class="form-select"><option value="">Individual products and sizes</option><option value="all">All eligible items</option>${data.categories.map(([k, n]) => option(k, n)).join('')}</select></label><div class="list-group list-group-flush mb-3" style="max-height:260px;overflow:auto">${variants.map((v) => `<label class="list-group-item"><input type="checkbox" class="form-check-input me-2" data-variant value="${esc(key(v))}" ${chosen.has(key(v)) ? 'checked' : ''}>${esc(v.name)} · ${v.size} · ${money(v.priceCents)}<strong class="ms-2 text-primary" data-offer-price></strong></label>`).join('')}</div>`
         : `<label class="form-label">Menu product and pack size<select name="variant" required class="form-select"><option value="">Choose a product or pack</option>${variants.map((v) => option(key(v), v.name + ' · ' + v.packSize + ' · ' + money(v.regularCents), r ? r.category + ':' + r.pack_size : '')).join('')}</select></label><label class="form-label">Discount type<select class="form-select" name="pricing"><option value="price">Set sale price</option><option value="percent">Percentage off</option><option value="amount">Dollar amount off</option></select></label>${field('Price or discount', 'discount', r ? r.price_cents / 100 : '', 'type="number" min=".01" step=".01" required')}<output data-price class="d-block mb-2"></output>`
     }<label class="form-label">Display category<select name="displayCategory" class="form-select"><option value="">Use existing menu category</option>${(data.categories || []).map(([k, v]) => option(k, v, r?.display_category)).join('')}</select></label>${field('Ordering starts (device time)', 'start', dateTime(r?.starts_at), `type="datetime-local" ${seasonal ? 'required' : ''}`)}${field('Ordering ends (device time)', 'end', dateTime(r?.ends_at), 'type="datetime-local" required')}<small class="text-secondary mb-3">Ordering dates control when customers can place orders. Fulfillment dates limit pickup or delivery. Leave both fulfillment dates blank for regular scheduling. Time zone ${esc(Intl.DateTimeFormat().resolvedOptions().timeZone)}. Confirm the device is set to your intended business time zone.</small>${field('Fulfillment starts', 'from', r?.fulfillment_from, 'type="date"')}${field('Fulfillment ends', 'through', r?.fulfillment_through, 'type="date"')}${field('Pack limit', 'limit', r?.pack_limit, 'type="number" min="1" max="10000"')}<section class="card card-body mb-3">

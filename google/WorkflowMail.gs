@@ -13,7 +13,7 @@ function tpjSigningDelivery_(event) {
     for(let i=0;i<a.length;i++)different|=a.charCodeAt(i)^b.charCodeAt(i);
     if(different)throw Error('Invalid verification delivery.');
     const data=JSON.parse(envelope.payload);
-    if(data.action!=='signing_code'||!/^[A-Za-z0-9_-]{16,80}$/.test(data.id||'')||!/^\d{6}$/.test(data.code||'')||!isValidEmail_(data.customer?.email)||Date.parse(data.expiresAt)<=Date.now())throw Error('Invalid code request.');
+    if(!['signing_code','discount_code'].includes(data.action)||!/^[A-Za-z0-9_-]{16,80}$/.test(data.id||'')||!/^\d{6}$/.test(data.code||'')||!isValidEmail_(data.customer?.email)||Date.parse(data.expiresAt)<=Date.now())throw Error('Invalid code request.');
     lock=LockService.getUserLock();if(!lock.tryLock(1000))throw Error('Email service busy.');
     const folder=tpjFolder_(tpjRoot_(),'TPJ Verification Receipts'),name=data.id+'.json';
     const prior=tpjFile_(folder,name);if(prior){const r=JSON.parse(prior.getBlob().getDataAsString());if(r.state==='sent')return reply({ok:true});throw Error('Email delivery needs a new code request.');}
@@ -21,7 +21,7 @@ function tpjSigningDelivery_(event) {
     tpjValidateSender_();
     const file=tpjWrite_(folder,name,{state:'sending',at:new Date().toISOString()});
     const subject=(data.sandbox?'[SANDBOX] ':'')+'Your verification code — The Pastry Junkie';
-    tpjSendMail_({to:data.customer.email,replyTo:TPJ_CONFIG.NOTIFICATION_EMAIL,name:TPJ_CONFIG.BUSINESS_NAME,subject,body:'Your verification code is '+data.code+'. It expires in 10 minutes. Enter it only on your private order page. If you did not request it, contact baked@thepastryjunkie.com.',htmlBody:tpjEmailShell_('Verify your email','Use this code to finish signing your order agreement.','<p style="font-size:38px;font-weight:bold;letter-spacing:8px;text-align:center">'+escapeHtml_(data.code)+'</p><p>This code expires in 10 minutes. Enter it only on your private order page. We will never ask you to send it to someone else.</p><p>If you did not request this code, reply to this email.</p>',data.sandbox,data.businessContact)});
+    tpjSendMail_({to:data.customer.email,replyTo:TPJ_CONFIG.NOTIFICATION_EMAIL,name:TPJ_CONFIG.BUSINESS_NAME,subject,body:'Your verification code is '+data.code+'. It expires in 10 minutes. Enter it only on your private order page. If you did not request it, contact baked@thepastryjunkie.com.',htmlBody:tpjEmailShell_('Verify your email',data.action==='discount_code'?'Use this code to verify eligibility for a private offer.':'Use this code to finish signing your order agreement.','<p style="font-size:38px;font-weight:bold;letter-spacing:8px;text-align:center">'+escapeHtml_(data.code)+'</p><p>This code expires in 10 minutes. Enter it only on your private order page. We will never ask you to send it to someone else.</p><p>If you did not request this code, reply to this email.</p>',data.sandbox,data.businessContact)});
     file.setContent(JSON.stringify({state:'sent',at:new Date().toISOString()}));return reply({ok:true});
   } catch (_) { return reply({ok:false,message:'Verification delivery could not be confirmed.'}); }
   finally {if(lock)try{lock.releaseLock();}catch(_){} }

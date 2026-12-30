@@ -186,3 +186,11 @@
     min-height: 38px;
   }
 }
+
+.calendar-grid button[aria-current="date"] { background: #fff0f5; font-weight: 700; }
+.calendar-grid button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #bc3574; }
+[data-task] { cursor: grab; }
+
+[data-picker] label { display:block; margin-block:.5rem; }
+[data-picker] :is(select,input:not([type=checkbox])) { max-width:100%; padding:.375rem; border:1px solid var(--tblr-border-color); border-radius:4px; }
+[data-picker] button { margin:.25rem; padding:.375rem .65rem; border:1px solid currentColor; border-radius:4px; background:var(--tblr-bg-surface); }

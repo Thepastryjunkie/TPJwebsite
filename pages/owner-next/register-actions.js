@@ -1,3 +1,5 @@
+import {destination,openBusinessRecord} from './business-record.js';
+export {destination};
 import {documents,orderService} from './order-service.js';
 import { escape as esc, panel } from './ui.js';
 
@@ -14,6 +16,7 @@ const list = (title,rows,render) => `<h3 class="mt-3">${title}</h3>${rows?.lengt
 const summary = entries => `<dl class="row">${Object.entries(entries).map(([k,v])=>`<dt class="col-5">${k}</dt><dd class="col-7 text-break">${esc(v??'Unavailable')}</dd>`).join('')}</dl>`;
 
 export async function openRecord(api,refresh,kind,id,row){
+  if(kind!=='packet')return openBusinessRecord(api,refresh,kind,id,row);
   panel('Order record','<div data-body></div><output role="alert" class="text-danger"></output>');
   const root=document.querySelector('#dialog [data-body]'),error=root.nextElementSibling;
   root.closest('.modal-dialog').classList.add('modal-xl');

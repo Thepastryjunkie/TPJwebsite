@@ -465,6 +465,8 @@ function tpjReceiveCake_(payload) {
       builderState:
         state,
 
+      discountBridgeProof: /^[a-f0-9]{64}$/.test(payload.discountProof || '') ? tpjHex_(Utilities.computeHmacSha256Signature('discount-bridge:' + payload.discountProof, PropertiesService.getScriptProperties().getProperty('TPJ_BRIDGE_SECRET') || '', Utilities.Charset.UTF_8)) : '', 
+
       pricing:
         payload.pricing,
 
@@ -505,7 +507,7 @@ function tpjReceiveCake_(payload) {
     tpjWrite_(
       folder,
       "Full Inquiry.json",
-      data
+      Object.assign({},data,{discountBridgeProof:undefined})
     );
 
     const pending =
